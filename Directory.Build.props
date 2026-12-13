@@ -67,6 +67,19 @@
     <IsPublishable>true</IsPublishable>
     <ContinuousIntegrationBuild>$(TF_BUILD)</ContinuousIntegrationBuild>
   </PropertyGroup>
+  <!-- Limit local project references to the app's targets, including temporary WPF projects.
+       The standalone solution retains its own package, signing and multi-target settings. -->
+  <PropertyGroup Condition="Exists('$(MSBuildThisFileDirectory)../../optimizerDuck.slnx')
+                            and '$(SolutionName)' != 'Wpf.Ui'
+                            and (Exists('$(MSBuildProjectDirectory)/Wpf.Ui.csproj')
+                              or Exists('$(MSBuildProjectDirectory)/Wpf.Ui.Abstractions.csproj')
+                              or Exists('$(MSBuildProjectDirectory)/Wpf.Ui.DependencyInjection.csproj'))">
+    <_OptimizerDuckBuild>true</_OptimizerDuckBuild>
+    <IsPackable>false</IsPackable>
+    <IsPublishable>false</IsPublishable>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+    <SourceLinkEnabled>false</SourceLinkEnabled>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(IsBelowNet8)' == 'false'">
     <DefineConstants>$(DefineConstants);NET8_0_OR_GREATER</DefineConstants>
   </PropertyGroup>
