@@ -303,15 +303,15 @@ public partial class NumberBox : Wpf.Ui.Controls.TextBox
     /// <inheritdoc />
     protected override void OnLostFocus(RoutedEventArgs e)
     {
-        base.OnLostFocus(e);
-
+        // LostFocus bindings must see the latest text, even after an earlier Enter.
         var oldValue = Value;
         ValidateInput();
+        base.OnLostFocus(e);
 
-        // Update binding source if value changed
-        if (!Equals(oldValue, Value))
+        // A PropertyChanged binding may already have sent the new value.
+        if (!Equals(oldValue, Value) && GetBindingExpression(ValueProperty) is { IsDirty: true } binding)
         {
-            GetBindingExpression(ValueProperty)?.UpdateSource();
+            binding.UpdateSource();
         }
     }
 
@@ -468,20 +468,16 @@ public partial class NumberBox : Wpf.Ui.Controls.TextBox
 
         if (string.IsNullOrEmpty(text))
         {
-            SetCurrentValue(ValueProperty, null);
+            if (Value is not null)
+            {
+                SetCurrentValue(ValueProperty, null);
+            }
 
             return;
         }
 
         var numberParser = NumberFormatter as INumberParser;
         var value = numberParser!.ParseDouble(text);
-
-        if (value is null || Equals(Value, value))
-        {
-            UpdateTextToValue();
-
-            return;
-        }
 
         if (value > Maximum)
         {
@@ -491,6 +487,14 @@ public partial class NumberBox : Wpf.Ui.Controls.TextBox
         if (value < Minimum)
         {
             value = Minimum;
+        }
+
+        // Clamping can leave Value unchanged, so OnValueChanged will not refresh the text.
+        if (value is null || Equals(Value, value))
+        {
+            UpdateTextToValue();
+
+            return;
         }
 
         SetCurrentValue(ValueProperty, value);
