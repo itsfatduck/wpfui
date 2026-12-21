@@ -413,13 +413,8 @@ public partial class NumberBox : Wpf.Ui.Controls.TextBox
     /// </summary>
     protected virtual void OnClipboardPaste(object sender, DataObjectPastingEventArgs e)
     {
-        // TODO: Fix clipboard
-        if (sender is not NumberBox)
-        {
-            return;
-        }
-
-        ValidateInput();
+        // Pasting fires before insertion and can still be cancelled. Leave validation
+        // to the normal commit path and keep this hook for derived controls.
     }
 
     private void StepValue(double? change)

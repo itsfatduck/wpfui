@@ -49,7 +49,7 @@ public class NumberBoxTests
             box.ValueChanged += OnValueChanged;
             try
             {
-                PressEnter(box);
+                ReleaseKey(box, Key.Enter);
             }
             finally
             {
@@ -93,7 +93,7 @@ public class NumberBoxTests
             FocusManager.SetFocusedElement(window, box);
             Assert.True(box.IsFocused);
             box.Text = "7";
-            PressEnter(box);
+            ReleaseKey(box, Key.Enter);
             Assert.Equal(7, box.Value);
 
             box.Text = "9";
@@ -106,19 +106,44 @@ public class NumberBoxTests
             Assert.True(BindingOperations.IsDataBound(box, NumberBox.ValueProperty));
         });
 
-    private static void PressEnter(NumberBox box)
+    [Theory]
+    [InlineData(Key.Enter, 9)]
+    [InlineData(Key.Escape, 4)]
+    public Task Paste_DoesNotCommitTheTextBeingReplaced(Key key, double expected) =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            var box = new NumberBox { Value = 4 };
+            window.Content = box;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+            box.Text = "7";
+            box.SelectAll();
+            var data = new DataObject(DataFormats.UnicodeText, "9");
+            var paste = new DataObjectPastingEventArgs(data, false, DataFormats.UnicodeText);
+            box.RaiseEvent(paste);
+            Assert.False(paste.CommandCancelled);
+            Assert.Equal(4, box.Value);
+
+            box.SelectedText = "9";
+            Assert.Equal(4, box.Value);
+            ReleaseKey(box, key);
+            Assert.Equal(expected, box.Value);
+            Assert.Equal(expected.ToString(), box.Text);
+        });
+
+    private static void ReleaseKey(NumberBox box, Key key)
     {
-        var enter = new KeyEventArgs(
+        var args = new KeyEventArgs(
             Keyboard.PrimaryDevice,
             PresentationSource.FromVisual(box),
             Environment.TickCount,
-            Key.Enter
+            key
         )
         {
             RoutedEvent = Keyboard.PreviewKeyUpEvent,
         };
-        box.RaiseEvent(enter);
-        Assert.True(enter.Handled);
+        box.RaiseEvent(args);
+        Assert.True(args.Handled);
     }
 
     private sealed class ValueSource
