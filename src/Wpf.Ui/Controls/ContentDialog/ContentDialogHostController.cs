@@ -25,16 +25,23 @@ namespace Wpf.Ui.Controls;
 /// </remarks>
 internal sealed class ContentDialogHostController
 {
-    private readonly DependencyObject _host;
+    // During a host swap, WPF can attach the successor before Unloaded reaches its predecessor.
+    private static readonly DependencyProperty ActiveControllerProperty = DependencyProperty.RegisterAttached(
+        "ActiveController",
+        typeof(ContentDialogHostController),
+        typeof(ContentDialogHostController)
+    );
+
+    private readonly FrameworkElement _host;
     private readonly HashSet<DependencyObject> _disabledElements = [];
     private readonly Dictionary<InputBinding, InputBindingCommandState> _inputBindingCommandStates = [];
 
     private List<InputBinding>? _hostInputBindings;
     private List<CommandBinding>? _hostCommandBindings;
 
-    private bool _hostWindowBlocked;
+    private Window? _window;
+    private DispatcherOperation? _pendingRestore;
     private bool _siblingsIsDisabled;
-    private bool _dialogActive;
 
     // Previously focused element before the dialog was shown. Restored after dialog is closed.
     private IInputElement? _previousFocusedElement;
@@ -47,7 +54,7 @@ internal sealed class ContentDialogHostController
     /// Initializes a new instance of the <see cref="ContentDialogHostController"/> class for the specified host element.
     /// </summary>
     /// <param name="host">The dependency object that acts as the dialog host (typically a <see cref="ContentDialogHost"/>).</param>
-    public ContentDialogHostController(DependencyObject host)
+    public ContentDialogHostController(FrameworkElement host)
     {
         _host = host ?? throw new ArgumentNullException(nameof(host));
     }
@@ -68,7 +75,7 @@ internal sealed class ContentDialogHostController
 
             _isDisableSiblingsEnabled = value;
 
-            if (!_dialogActive)
+            if (_window is null)
             {
                 return;
             }
@@ -84,99 +91,136 @@ internal sealed class ContentDialogHostController
         }
     }
 
-    /// <summary>
-    /// Gets a value indicating whether a dialog is currently active in this ContentDialogHost.
-    /// </summary>
-    public bool IsDialogActive => _dialogActive;
-
-    /// <summary>
-    /// Called when a dialog is added to the host. Stores the previously focused element, blocks window-level input
-    /// and disables siblings (if configured).
-    /// </summary>
-    public void HandleDialogAdded()
+    public void OnContentChanged(object? oldContent, object? newContent)
     {
-        if (_dialogActive)
+        // Unloaded is not raised for a dialog displaced before its first layout.
+        if (oldContent is ContentDialog previous && !ReferenceEquals(oldContent, newContent))
+        {
+            previous.DismissFromHost(_host);
+        }
+
+        if (oldContent is null && newContent is not null)
+        {
+            _host.Loaded += OnHostLoaded;
+            _host.Unloaded += OnHostUnloaded;
+            _ = _pendingRestore?.Abort();
+            _pendingRestore = null;
+            AttachWindow();
+        }
+        else if (oldContent is not null && newContent is null)
+        {
+            _host.Loaded -= OnHostLoaded;
+            _host.Unloaded -= OnHostUnloaded;
+
+            // A Closed handler or the awaiting caller can open the next dialog before input resumes.
+            // Keep the original focus target and window bindings together across that handoff.
+            if (_window is not null)
+            {
+                _pendingRestore = _host.Dispatcher.BeginInvoke(
+                    DispatcherPriority.Input,
+                    new Action(RestoreWindow)
+                );
+            }
+        }
+    }
+
+    private void OnHostLoaded(object sender, RoutedEventArgs e) => AttachWindow();
+
+    private void OnHostUnloaded(object sender, RoutedEventArgs e) => DetachWindow();
+
+    private void AttachWindow()
+    {
+        var window = Window.GetWindow(_host);
+        if (ReferenceEquals(_window, window))
         {
             return;
         }
 
-        StorePreviousFocus();
-        BlockHostWindowInput();
+        DetachWindow();
+        if (window is null)
+        {
+            return;
+        }
 
-        if (IsDisableSiblingsEnabled && !_siblingsIsDisabled)
+        if (window.GetValue(ActiveControllerProperty) is ContentDialogHostController previous)
+        {
+            _previousFocusedElement = previous._previousFocusedElement;
+            if (IsDisableSiblingsEnabled)
+            {
+                // Carry the disabled siblings through the handoff without briefly enabling them.
+                _disabledElements.UnionWith(previous._disabledElements);
+                previous._disabledElements.Clear();
+            }
+
+            previous.DetachWindow();
+        }
+        else if (Keyboard.FocusedElement is DependencyObject target && Window.GetWindow(target) == window)
+        {
+            _previousFocusedElement = Keyboard.FocusedElement;
+        }
+
+        _window = window;
+        window.SetValue(ActiveControllerProperty, this);
+        window.Closed += OnWindowClosed;
+        BlockHostWindowInput(window);
+        if (IsDisableSiblingsEnabled)
         {
             DisableHostSiblings();
         }
-
-        _dialogActive = true;
     }
 
-    /// <summary>
-    /// Called when a dialog is removed from the host. Restores sibling state, window input and focus.
-    /// </summary>
-    public void HandleDialogRemoved()
+    private void OnWindowClosed(object? sender, EventArgs e)
     {
-        if (!_dialogActive)
+        if (_host.GetValue(ContentPresenter.ContentProperty) is ContentDialog dialog)
+        {
+            dialog.DismissFromHost(_host);
+        }
+
+        DetachWindow();
+    }
+
+    private void DetachWindow()
+    {
+        if (_window is not { } window)
         {
             return;
         }
 
+        _ = _pendingRestore?.Abort();
+        _pendingRestore = null;
+        _window = null;
+        _previousFocusedElement = null;
+        window.Closed -= OnWindowClosed;
+        window.ClearValue(ActiveControllerProperty);
+        UnblockHostWindowInput(window);
         if (_siblingsIsDisabled)
         {
             RestoreDialogHostSiblings();
         }
-
-        UnblockHostWindowInput();
-        RestorePreviousFocus();
-
-        _dialogActive = false;
     }
 
-    private void StorePreviousFocus()
+    private void RestoreWindow()
     {
-        IInputElement? focused = Keyboard.FocusedElement;
-        if (IsValidInputElement(focused))
-        {
-            _previousFocusedElement = focused;
-        }
-        else
-        {
-            _previousFocusedElement = null;
-        }
-    }
+        var window = _window;
+        var previous = _previousFocusedElement;
+        _pendingRestore = null;
+        DetachWindow();
 
-    private void RestorePreviousFocus()
-    {
-        if (_previousFocusedElement != null && _host is DispatcherObject dispatcherObject)
+        if (
+            window is { IsActive: true }
+            && window.GetValue(ActiveControllerProperty) is null
+            && previous is { IsEnabled: true, Focusable: true }
+            && previous is DependencyObject target
+            && target is not UIElement { IsVisible: false }
+            && Window.GetWindow(target) == window
+        )
         {
-            _ = dispatcherObject.Dispatcher.BeginInvoke(
-                () =>
-                {
-                    if (
-                        dispatcherObject.Dispatcher
-                            is { HasShutdownStarted: false, HasShutdownFinished: false }
-                        && IsValidInputElement(_previousFocusedElement)
-                    )
-                    {
-                        _previousFocusedElement.Focus();
-                    }
-
-                    _previousFocusedElement = null;
-                },
-                DispatcherPriority.Input
-            );
+            _ = previous.Focus();
         }
-    }
-
-    private static bool IsValidInputElement(IInputElement? element)
-    {
-        return element is UIElement or ContentElement or UIElement3D;
     }
 
     private void DisableHostSiblings()
     {
-        _disabledElements.Clear();
-
         var parent = GetParent(_host);
         if (parent == null)
         {
@@ -336,18 +380,8 @@ internal sealed class ContentDialogHostController
         }
     }
 
-    private void BlockHostWindowInput()
+    private void BlockHostWindowInput(Window window)
     {
-        if (_hostWindowBlocked)
-        {
-            return;
-        }
-
-        if (Window.GetWindow(_host) is not { } window)
-        {
-            return;
-        }
-
         AccessKeyManager.AddAccessKeyPressedHandler(window, HostAccessKeySuppressHandler);
         CommandManager.AddPreviewExecutedHandler(window, PreviewExecutedSuppressHandler);
         CommandManager.AddPreviewCanExecuteHandler(window, PreviewCanExecuteSuppressHandler);
@@ -384,18 +418,10 @@ internal sealed class ContentDialogHostController
             _hostCommandBindings = [.. window.CommandBindings.Cast<CommandBinding>()];
             window.CommandBindings.Clear();
         }
-
-        _hostWindowBlocked = true;
     }
 
-    private void UnblockHostWindowInput()
+    private void UnblockHostWindowInput(Window window)
     {
-        if (Window.GetWindow(_host) is not { } window)
-        {
-            _hostWindowBlocked = false;
-            return;
-        }
-
         AccessKeyManager.RemoveAccessKeyPressedHandler(window, HostAccessKeySuppressHandler);
         CommandManager.RemovePreviewExecutedHandler(window, PreviewExecutedSuppressHandler);
         CommandManager.RemovePreviewCanExecuteHandler(window, PreviewCanExecuteSuppressHandler);
@@ -436,8 +462,6 @@ internal sealed class ContentDialogHostController
 
             _hostCommandBindings = null;
         }
-
-        _hostWindowBlocked = false;
     }
 
     private bool IsPartOfHost(DependencyObject d)

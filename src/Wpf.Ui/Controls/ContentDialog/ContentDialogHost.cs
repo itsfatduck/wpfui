@@ -75,6 +75,7 @@ public class ContentDialogHost : ContentControl
 #endif
 
     private readonly ContentDialogHostController _controller;
+    private Window? _registeredWindow;
 
     static ContentDialogHost()
     {
@@ -139,23 +140,7 @@ public class ContentDialogHost : ContentControl
 
     protected override void OnContentChanged(object? oldContent, object? newContent)
     {
-        // Transition: no dialog -> dialog (first open)
-        if (oldContent == null && newContent != null)
-        {
-            _controller.HandleDialogAdded();
-            base.OnContentChanged(oldContent, newContent);
-            return;
-        }
-
-        // Transition: dialog -> no dialog (last close)
-        if (oldContent != null && newContent == null)
-        {
-            base.OnContentChanged(oldContent, newContent);
-            _controller.HandleDialogRemoved();
-            return;
-        }
-
-        // Replacement: oldContent != null && newContent != null
+        _controller.OnContentChanged(oldContent, newContent);
         base.OnContentChanged(oldContent, newContent);
     }
 
@@ -185,12 +170,13 @@ public class ContentDialogHost : ContentControl
 
     private void ContentDialogHost_Unloaded(object? sender, RoutedEventArgs e)
     {
-        var window = Window.GetWindow(this);
+        var window = _registeredWindow;
         if (window == null)
         {
             return;
         }
 
+        _registeredWindow = null;
         lock (WindowHostsLock)
         {
             if (WindowHosts.TryGetValue(window, out var existing) && ReferenceEquals(existing, this))
@@ -227,6 +213,7 @@ public class ContentDialogHost : ContentControl
             }
 
             WindowHosts.Add(window, this);
+            _registeredWindow = window;
         }
     }
 }

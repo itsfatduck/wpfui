@@ -608,6 +608,7 @@ public partial class ContentDialog : ContentControl
     // Legacy and new host coexist for compatibility during migration.
     private ContentPresenter? _dialogHost;
     private ContentDialogHost? _dialogHostEx;
+    private bool _isClosing;
 
     /// <summary>
     /// Gets or sets <see cref="DialogHost"/> inside of which the dialogue will be placed.
@@ -640,7 +641,8 @@ public partial class ContentDialog : ContentControl
                 return;
             }
 
-            if (_dialogHost is not null)
+            // Do not disable the observer while the presenter is serving another dialog.
+            if (_dialogHost is { Content: null })
             {
                 ContentDialogHostBehavior.SetIsEnabled(_dialogHost, false);
             }
@@ -695,8 +697,8 @@ public partial class ContentDialog : ContentControl
 
     protected TaskCompletionSource<ContentDialogResult>? Tcs { get; set; }
 
-    // Helper indicating whether the dialog is currently shown (the async operation hasn't completed yet)
-    private bool IsShowing => Tcs is not null && !Tcs.Task.IsCompleted;
+    // The slot stays occupied until the host and cancellation registration have been released.
+    private bool IsShowing => Tcs is not null;
 
     private void UpdateIsLegacyHost()
     {
@@ -704,7 +706,7 @@ public partial class ContentDialog : ContentControl
     }
 
     /// <summary>
-    /// Shows the dialog
+    /// Shows the dialog. A call can be repeated from Closed or after the returned task completes.
     /// </summary>
     [System.Diagnostics.CodeAnalysis.SuppressMessage(
         "WpfAnalyzers.DependencyProperty",
@@ -713,80 +715,122 @@ public partial class ContentDialog : ContentControl
     )]
     public async Task<ContentDialogResult> ShowAsync(CancellationToken cancellationToken = default)
     {
-        if (_dialogHost is null && _dialogHostEx is null)
+        if (IsShowing)
+        {
+            throw new InvalidOperationException("The dialog is already being shown.");
+        }
+
+        ContentDialogHost? host = _dialogHostEx;
+        ContentPresenter? presenter = _dialogHost;
+        if (host is null && presenter is null)
         {
             throw new InvalidOperationException("DialogHost was not set");
         }
 
-        // Uses `RunContinuationsAsynchronously` to execute continuations asynchronously
-        // rather than synchronously on the caller's stack when TCS completes.
-        //
-        // Benefits:
-        // - Prevents UI-thread reentrancy
-        // - Eliminates deadlock risks
-        // - Ensures predictable continuation scheduling
-        Tcs = new TaskCompletionSource<ContentDialogResult>(
+        cancellationToken.ThrowIfCancellationRequested();
+        var completion = new TaskCompletionSource<ContentDialogResult>(
             TaskCreationOptions.RunContinuationsAsynchronously
         );
-
-        CancellationTokenRegistration tokenRegistration = cancellationToken.Register(
-            o => Tcs.TrySetCanceled((CancellationToken)o!),
-            cancellationToken
+        CancellationTokenRegistration registration = cancellationToken.Register(
+            () => completion.TrySetCanceled(cancellationToken)
         );
-
         ContentDialogResult result = ContentDialogResult.None;
 
         try
         {
-            if (_dialogHostEx is not null)
+            // Register may run the callback synchronously. A canceled request must not take the host.
+            if (!completion.Task.IsCompleted)
             {
-                _dialogHostEx.Content = this;
-            }
-            else
-            {
-                _dialogHost!.Content = this;
+                Tcs = completion;
+                if (host is not null)
+                {
+                    host.Content = this;
+                }
+                else if (presenter is not null)
+                {
+                    // Another dialog may have released the idle presenter since construction.
+                    if (!ContentDialogHostBehavior.GetIsEnabled(presenter))
+                    {
+                        ContentDialogHostBehavior.SetIsEnabled(presenter, true);
+                    }
+
+                    presenter.Content = this;
+                }
             }
 
-            result = await Tcs.Task;
-
+            result = await completion.Task;
             return result;
         }
         finally
         {
 #if NET6_0_OR_GREATER
-            await tokenRegistration.DisposeAsync();
+            await registration.DisposeAsync();
 #else
-            tokenRegistration.Dispose();
+            registration.Dispose();
 #endif
 
-            // DialogHost is a public container. To prevent the new dialog from being closed immediately when
-            // it opens due to the unconditional clearing of the Content upon the closure of the previous dialog,
-            // only clear the DialogHost content if this instance is still the current content.
-            if (_dialogHostEx is not null && ReferenceEquals(_dialogHostEx.Content, this))
+            if (ReferenceEquals(Tcs, completion))
             {
-                _dialogHostEx.Content = null;
-            }
-            else if (_dialogHost is not null && ReferenceEquals(_dialogHost.Content, this))
-            {
-                _dialogHost.Content = null;
-            }
+                try
+                {
+                    if (host is not null && ReferenceEquals(host.Content, this))
+                    {
+                        host.Content = null;
+                    }
+                    else if (presenter is not null && ReferenceEquals(presenter.Content, this))
+                    {
+                        presenter.Content = null;
+                    }
+                }
+                finally
+                {
+                    // Closed handlers may immediately show this instance again.
+                    Tcs = null;
+                }
 
-            OnClosed(result);
+                OnClosed(result);
+            }
         }
     }
 
     /// <summary>
-    /// Hides the dialog with result
+    /// Hides the dialog with result.
     /// </summary>
     public virtual void Hide(ContentDialogResult result = ContentDialogResult.None)
     {
-        var closingEventArgs = new ContentDialogClosingEventArgs(ClosingEvent, this) { Result = result };
-
-        RaiseEvent(closingEventArgs);
-
-        if (!closingEventArgs.Cancel)
+        if (_isClosing || Tcs is not { Task.IsCompleted: false } completion)
         {
-            _ = Tcs?.TrySetResult(result);
+            return;
+        }
+
+        _isClosing = true;
+        try
+        {
+            var args = new ContentDialogClosingEventArgs(ClosingEvent, this) { Result = result };
+            RaiseEvent(args);
+
+            if (!args.Cancel)
+            {
+                _ = completion.TrySetResult(result);
+            }
+        }
+        catch (Exception ex)
+        {
+            // Propagate the handler failure to both Hide and the caller awaiting ShowAsync.
+            _ = completion.TrySetException(ex);
+            throw;
+        }
+        finally
+        {
+            _isClosing = false;
+        }
+    }
+
+    internal void DismissFromHost(DependencyObject host)
+    {
+        if (ReferenceEquals(_dialogHostEx, host) || ReferenceEquals(_dialogHost, host))
+        {
+            _ = Tcs?.TrySetResult(ContentDialogResult.None);
         }
     }
 
@@ -872,15 +916,7 @@ public partial class ContentDialog : ContentControl
     {
         if (!ReferenceEquals(_dialogHostEx?.Content, this) && !ReferenceEquals(_dialogHost?.Content, this))
         {
-            // If a new dialog instance is created and shown (e.g., via ShowAsync) while this dialog is still displayed,
-            // this instance will be removed from the visual tree. If the Hide method has not been called to complete the async operation,
-            // the ShowAsync task will be left dangling — waiting indefinitely without returning.
-            // Therefore, when this instance is removed from the visual tree, we must check the async task status:
-            // if not completed, return ContentDialogResult.None to resolve it.
-            if (Tcs is { Task.IsCompleted: false })
-            {
-                _ = Tcs.TrySetResult(ContentDialogResult.None);
-            }
+            _ = Tcs?.TrySetResult(ContentDialogResult.None);
         }
 
         OnUnloaded();

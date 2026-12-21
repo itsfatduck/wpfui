@@ -4,6 +4,7 @@
 // All Rights Reserved.
 
 using System.Windows.Controls;
+using System.Windows.Data;
 
 // ReSharper disable UnusedMember.Global
 // ReSharper disable UnusedMember.Local
@@ -17,7 +18,7 @@ namespace Wpf.Ui.Controls;
 ///
 /// Exposes attached properties to enable the behavior on any <see cref="ContentPresenter"/>,
 /// which will manage a <see cref="ContentDialogHostController"/> for runtime dialog lifecycle handling:
-/// - monitor <see cref="ContentControl.ContentProperty"/> changes
+/// - monitor <see cref="ContentPresenter.ContentProperty"/> changes
 /// - invoke controller callbacks when a dialog is added/removed
 /// - propagate the <see cref="IsDisableSiblingsEnabledProperty"/> setting to the controller
 ///
@@ -26,11 +27,12 @@ namespace Wpf.Ui.Controls;
 /// </summary>
 public static class ContentDialogHostBehavior
 {
-    /// <summary>
-    /// Descriptor for listening to content changes on <see cref="ContentControl"/> instances.
-    /// </summary>
-    private static readonly DependencyPropertyDescriptor ContentPropertyDescriptor =
-        DependencyPropertyDescriptor.FromProperty(ContentControl.ContentProperty, typeof(ContentControl))!;
+    private static readonly DependencyProperty ObservedContentProperty = DependencyProperty.RegisterAttached(
+        "ObservedContent",
+        typeof(object),
+        typeof(ContentDialogHostBehavior),
+        new PropertyMetadata(null, OnObservedContentChanged)
+    );
 
     /// <summary>
     /// Attached property that enables the behavior on a <see cref="ContentPresenter"/> when set to <see langword="true"/>.
@@ -57,7 +59,7 @@ public static class ContentDialogHostBehavior
 
     private static readonly DependencyProperty StateProperty = DependencyProperty.RegisterAttached(
         "State",
-        typeof(BehaviorState),
+        typeof(ContentDialogHostController),
         typeof(ContentDialogHostBehavior),
         new PropertyMetadata(null)
     );
@@ -121,20 +123,28 @@ public static class ContentDialogHostBehavior
 
         if ((bool)e.NewValue)
         {
-            var state = (BehaviorState?)presenter.GetValue(StateProperty);
-            if (state == null)
+            var controller = new ContentDialogHostController(presenter)
             {
-                state = new BehaviorState(presenter);
-                presenter.SetValue(StateProperty, state);
-            }
+                IsDisableSiblingsEnabled = GetIsDisableSiblingsEnabled(presenter),
+            };
+            presenter.SetValue(StateProperty, controller);
 
-            state.Start();
-            return;
+            // A self binding observes replacements before Loaded without a long-lived descriptor
+            // holding the presenter after its last dialog closes.
+            _ = BindingOperations.SetBinding(
+                presenter,
+                ObservedContentProperty,
+                new Binding
+                {
+                    RelativeSource = RelativeSource.Self,
+                    Path = new PropertyPath(ContentPresenter.ContentProperty),
+                    Mode = BindingMode.OneWay,
+                }
+            );
         }
-
-        if (presenter.GetValue(StateProperty) is BehaviorState existing)
+        else
         {
-            existing.Stop();
+            BindingOperations.ClearBinding(presenter, ObservedContentProperty);
             presenter.ClearValue(StateProperty);
         }
     }
@@ -144,98 +154,17 @@ public static class ContentDialogHostBehavior
         DependencyPropertyChangedEventArgs e
     )
     {
-        if (d is ContentPresenter presenter && presenter.GetValue(StateProperty) is BehaviorState state)
+        if (d.GetValue(StateProperty) is ContentDialogHostController controller)
         {
-            state.IsDisableSiblingsEnabled = (bool)e.NewValue;
+            controller.IsDisableSiblingsEnabled = (bool)e.NewValue;
         }
     }
 
-    /// <summary>
-    /// Internal state object created per-enabled presenter. Manages the lifecycle of the underlying controller
-    /// and subscribes to content changes to trigger controller callbacks.
-    /// </summary>
-    private sealed class BehaviorState
+    private static void OnObservedContentChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        private readonly ContentPresenter _host;
-        private readonly ContentDialogHostController _controller;
-        private object? _currentContent;
-        private bool _isStarted;
-
-        public BehaviorState(ContentPresenter host)
+        if (d.GetValue(StateProperty) is ContentDialogHostController controller)
         {
-            _host = host;
-            _controller = new ContentDialogHostController(host);
-        }
-
-        /// <summary>
-        /// Gets or sets a value indicating whether sibling elements should be disabled while a dialog is active.
-        /// </summary>
-        /// <remarks>
-        /// This setting is forwarded to dialogs displayed in this host.
-        /// </remarks>
-        public bool IsDisableSiblingsEnabled
-        {
-            get => _controller.IsDisableSiblingsEnabled;
-            set => _controller.IsDisableSiblingsEnabled = value;
-        }
-
-        /// <summary>
-        /// Initializes monitoring of the host's content and prepares the controller to handle dialog-related events.
-        /// </summary>
-        public void Start()
-        {
-            if (_isStarted)
-            {
-                return;
-            }
-
-            _currentContent = _host.Content;
-            IsDisableSiblingsEnabled = GetIsDisableSiblingsEnabled(_host);
-            ContentPropertyDescriptor.AddValueChanged(_host, OnContentChanged);
-
-            if (_currentContent != null)
-            {
-                _controller.HandleDialogAdded();
-            }
-
-            _isStarted = true;
-        }
-
-        /// <summary>
-        /// Stops monitoring content changes and deactivates any active dialog associated with the host.
-        /// </summary>
-        public void Stop()
-        {
-            if (!_isStarted)
-            {
-                return;
-            }
-
-            ContentPropertyDescriptor.RemoveValueChanged(_host, OnContentChanged);
-
-            if (_controller.IsDialogActive)
-            {
-                _controller.HandleDialogRemoved();
-            }
-
-            _isStarted = false;
-        }
-
-        private void OnContentChanged(object? sender, EventArgs e)
-        {
-            var newContent = _host.Content;
-            var oldContent = _currentContent;
-
-            if (oldContent == null && newContent != null)
-            {
-                _controller.HandleDialogAdded();
-            }
-            else if (oldContent != null && newContent == null)
-            {
-                _controller.HandleDialogRemoved();
-            }
-
-            _currentContent = newContent;
+            controller.OnContentChanged(e.OldValue, e.NewValue);
         }
     }
 }
