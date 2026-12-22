@@ -43,8 +43,8 @@ internal sealed class ContentDialogHostController
     private DispatcherOperation? _pendingRestore;
     private bool _siblingsIsDisabled;
 
-    // Previously focused element before the dialog was shown. Restored after dialog is closed.
-    private IInputElement? _previousFocusedElement;
+    private FocusTarget? _focusTarget;
+    private DispatcherOperation? _pendingFocus;
 
     // ReSharper disable once ReplaceWithFieldKeyword
     // Backing field for IsDisableSiblingsEnabled property.
@@ -112,12 +112,12 @@ internal sealed class ContentDialogHostController
             _host.Loaded -= OnHostLoaded;
             _host.Unloaded -= OnHostUnloaded;
 
-            // A Closed handler or the awaiting caller can open the next dialog before input resumes.
-            // Keep the original focus target and window bindings together across that handoff.
+            // A caller awaiting ShowAsync at Input priority can open a second dialog.
+            // Its continuation is posted after Content is cleared, so let it run before unlocking.
             if (_window is not null)
             {
                 _pendingRestore = _host.Dispatcher.BeginInvoke(
-                    DispatcherPriority.Input,
+                    DispatcherPriority.Background,
                     new Action(RestoreWindow)
                 );
             }
@@ -144,7 +144,7 @@ internal sealed class ContentDialogHostController
 
         if (window.GetValue(ActiveControllerProperty) is ContentDialogHostController previous)
         {
-            _previousFocusedElement = previous._previousFocusedElement;
+            TrackFocus(previous._focusTarget);
             if (IsDisableSiblingsEnabled)
             {
                 // Carry the disabled siblings through the handoff without briefly enabling them.
@@ -154,9 +154,13 @@ internal sealed class ContentDialogHostController
 
             previous.DetachWindow();
         }
-        else if (Keyboard.FocusedElement is DependencyObject target && Window.GetWindow(target) == window)
+        else if (
+            window.IsActive
+            && Keyboard.FocusedElement is DependencyObject target
+            && Window.GetWindow(target) == window
+        )
         {
-            _previousFocusedElement = Keyboard.FocusedElement;
+            TrackFocus(new FocusTarget(window, Keyboard.FocusedElement));
         }
 
         _window = window;
@@ -181,6 +185,12 @@ internal sealed class ContentDialogHostController
 
     private void DetachWindow()
     {
+        ClearFocusTarget();
+        ReleaseWindowInput();
+    }
+
+    private void ReleaseWindowInput()
+    {
         if (_window is not { } window)
         {
             return;
@@ -189,7 +199,6 @@ internal sealed class ContentDialogHostController
         _ = _pendingRestore?.Abort();
         _pendingRestore = null;
         _window = null;
-        _previousFocusedElement = null;
         window.Closed -= OnWindowClosed;
         window.ClearValue(ActiveControllerProperty);
         UnblockHostWindowInput(window);
@@ -201,21 +210,85 @@ internal sealed class ContentDialogHostController
 
     private void RestoreWindow()
     {
-        var window = _window;
-        var previous = _previousFocusedElement;
         _pendingRestore = null;
-        DetachWindow();
+        var target = _focusTarget;
+        ReleaseWindowInput();
 
+        // Restoring a sibling's IsEnabled can itself open a new dialog.
+        if (target is not null && ReferenceEquals(target, _focusTarget))
+        {
+            RestoreFocus();
+        }
+    }
+
+    private void TrackFocus(FocusTarget? target)
+    {
+        _focusTarget = target;
+        if (target is null)
+        {
+            return;
+        }
+
+        target.Owner.Deactivated += OnFocusTargetInvalidated;
+        _host.Unloaded += OnFocusTargetInvalidated;
+        if (target.Element is FrameworkElement element)
+        {
+            element.Unloaded += OnFocusTargetInvalidated;
+        }
+    }
+
+    private void OnFocusTargetInvalidated(object? sender, EventArgs e) => ClearFocusTarget();
+
+    private void ClearFocusTarget()
+    {
+        _ = _pendingFocus?.Abort();
+        _pendingFocus = null;
+        if (_focusTarget is not { } target)
+        {
+            return;
+        }
+
+        _focusTarget = null;
+        target.Owner.Deactivated -= OnFocusTargetInvalidated;
+        _host.Unloaded -= OnFocusTargetInvalidated;
+        if (target.Element is FrameworkElement element)
+        {
+            element.Unloaded -= OnFocusTargetInvalidated;
+        }
+    }
+
+    private void RestoreFocus()
+    {
+        var target = _focusTarget;
         if (
-            window is { IsActive: true }
-            && window.GetValue(ActiveControllerProperty) is null
-            && previous is { IsEnabled: true, Focusable: true }
-            && previous is DependencyObject target
-            && target is not UIElement { IsVisible: false }
-            && Window.GetWindow(target) == window
+            target is null
+            || !target.Owner.IsActive
+            || target.Owner.GetValue(ActiveControllerProperty) is not null
+            || Window.GetWindow(_host) != target.Owner
+            || !target.IsCurrent()
+            || (
+                Keyboard.FocusedElement is { } focused
+                && focused != target.Owner
+                && !_host.IsKeyboardFocusWithin
+            )
         )
         {
-            _ = previous.Focus();
+            ClearFocusTarget();
+            return;
+        }
+
+        // An async command may still be updating CanExecute. Give queued work one turn,
+        // with the window already unlocked. Never wait for an unrelated future enable.
+        if (!target.Element.IsEnabled && _pendingFocus is null)
+        {
+            _pendingFocus = _host.Dispatcher.InvokeAsync(RestoreFocus, DispatcherPriority.ContextIdle);
+            return;
+        }
+
+        ClearFocusTarget();
+        if (target.Element.IsEnabled)
+        {
+            _ = target.Element.Focus();
         }
     }
 
@@ -540,6 +613,52 @@ internal sealed class ContentDialogHostController
         }
 
         return null;
+    }
+
+    private sealed class FocusTarget(Window owner, IInputElement element)
+    {
+        private readonly object? _dataContext = (element as FrameworkElement)?.DataContext;
+        private readonly object? _parameter = (element as ICommandSource)?.CommandParameter;
+
+        public Window Owner { get; } = owner;
+
+        public IInputElement Element { get; } = element;
+
+        // A recycled row can still be visible in the same window with a different item.
+        public bool IsCurrent() =>
+            Element.Focusable
+            && Element is DependencyObject target
+            && Window.GetWindow(target) == Owner
+            && ReferenceEquals((Element as FrameworkElement)?.DataContext, _dataContext)
+            && ReferenceEquals((Element as ICommandSource)?.CommandParameter, _parameter)
+            && (Element is not UIElement ui || (ui.IsVisible && IsInView(ui)));
+
+        private static bool IsInView(UIElement element)
+        {
+            // Cached rows remain IsVisible. Focusing one outside the viewport would scroll it back.
+            for (
+                var parent = VisualTreeHelper.GetParent(element);
+                parent != null;
+                parent = VisualTreeHelper.GetParent(parent)
+            )
+            {
+                if (parent is not ScrollContentPresenter viewport)
+                {
+                    continue;
+                }
+
+                var bounds = element
+                    .TransformToAncestor(viewport)
+                    .TransformBounds(new Rect(element.RenderSize));
+                bounds.Intersect(new Rect(viewport.RenderSize));
+                if (bounds.IsEmpty || bounds.Width == 0 || bounds.Height == 0)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
     }
 
     private readonly record struct InputBindingCommandState(

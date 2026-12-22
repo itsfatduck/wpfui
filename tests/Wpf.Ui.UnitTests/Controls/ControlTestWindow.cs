@@ -11,7 +11,11 @@ namespace Wpf.Ui.UnitTests.Controls;
 
 internal static class ControlTestWindow
 {
-    public static Task RunAsync(Func<Window, Task> test)
+    public static Task RunAsync(Func<Window, Task> test) => RunAsync(test, activate: false);
+
+    public static Task RunWithFocusAsync(Func<Window, Task> test) => RunAsync(test, activate: true);
+
+    private static Task RunAsync(Func<Window, Task> test, bool activate)
     {
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
@@ -29,15 +33,27 @@ internal static class ControlTestWindow
                             Width = 320,
                             Height = 120,
                             ShowInTaskbar = false,
-                            ShowActivated = false,
-                            Opacity = 0,
+                            ShowActivated = activate,
+                            Opacity = activate ? 1 : 0,
                         };
                         try
                         {
                             window.Resources.MergedDictionaries.Add(new ThemesDictionary());
                             window.Resources.MergedDictionaries.Add(new ControlsDictionary());
                             window.Show();
-                            await test(window);
+                            if (activate)
+                            {
+                                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                                Assert.SkipUnless(
+                                    window.IsActive,
+                                    "An active desktop is required for keyboard focus."
+                                );
+                                await test(window).WaitAsync(TimeSpan.FromSeconds(25));
+                            }
+                            else
+                            {
+                                await test(window);
+                            }
                         }
                         finally
                         {
