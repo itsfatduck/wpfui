@@ -11,10 +11,9 @@ namespace Wpf.Ui.Controls;
 /// <summary>
 /// The modified password control.
 /// </summary>
-public partial class PasswordBox : TextBox
+public class PasswordBox : TextBox
 {
-    private readonly PasswordHelper _passwordHelper;
-    private bool _isUpdating;
+    private bool _updatingDisplay;
 
     /// <summary>
     /// Identifies the <see cref="Password"/> dependency property.
@@ -71,7 +70,8 @@ public partial class PasswordBox : TextBox
     /// </summary>
     public PasswordBox()
     {
-        _passwordHelper = new PasswordHelper(this);
+        // Changing the default metadata alone leaves the TextBox undo history active.
+        SetCurrentValue(IsUndoEnabledProperty, false);
     }
 
     /// <summary>
@@ -102,7 +102,7 @@ public partial class PasswordBox : TextBox
     }
 
     /// <summary>
-    /// Gets or sets a value indicating whether gets or sets whether the password reveal button is enabled.
+    /// Gets or sets a value indicating whether the password reveal button is enabled.
     /// </summary>
     public bool RevealButtonEnabled
     {
@@ -122,46 +122,47 @@ public partial class PasswordBox : TextBox
     /// <inheritdoc/>
     protected override void OnTextChanged(TextChangedEventArgs e)
     {
-        UpdateTextContents(e.Changes);
         SetPlaceholderTextVisibility();
         RevealClearButton();
 
-        if (!_isUpdating)
+        if (_updatingDisplay)
         {
-            base.OnTextChanged(e);
+            return;
         }
+
+        string edited = IsPasswordRevealed ? Text : ApplyMaskedEdit(e.Changes);
+        if (edited != Password)
+        {
+            SetCurrentValue(PasswordProperty, edited);
+        }
+        else if (!IsPasswordRevealed)
+        {
+            UpdateDisplay();
+        }
+
+        base.OnTextChanged(e);
     }
 
     /// <summary>
     /// Called when the <see cref="Password"/> property changes.
     /// </summary>
-    protected virtual void OnPasswordChanged() => UpdateTextContents([]);
+    protected virtual void OnPasswordChanged() => RaiseEvent(new RoutedEventArgs(PasswordChangedEvent));
 
     /// <summary>
     /// Called when the <see cref="PasswordChar"/> property changes.
     /// </summary>
     protected virtual void OnPasswordCharChanged()
     {
-        if (IsPasswordRevealed)
+        if (!IsPasswordRevealed)
         {
-            return;
+            UpdateDisplay();
         }
-
-        UpdateWithLock(() => SetCurrentValue(TextProperty, new string(PasswordChar, Password.Length)));
     }
 
     /// <summary>
     /// Called when the <see cref="IsPasswordRevealed"/> property changes.
     /// </summary>
-    protected virtual void OnIsPasswordRevealedChanged()
-    {
-        UpdateWithLock(() =>
-            SetCurrentValue(
-                TextProperty,
-                IsPasswordRevealed ? Password : new string(PasswordChar, Password?.Length ?? 0)
-            )
-        );
-    }
+    protected virtual void OnIsPasswordRevealedChanged() => UpdateDisplay();
 
     /// <inheritdoc/>
     protected override void OnTemplateButtonClick(string? parameter)
@@ -178,76 +179,47 @@ public partial class PasswordBox : TextBox
         }
     }
 
-    /// <summary>
-    /// Updates the text contents based on the current state.
-    /// </summary>
-    /// <param name="textChanges">The text changes.</param>
-    private void UpdateTextContents(ICollection<TextChange> textChanges)
+    private string ApplyMaskedEdit(ICollection<TextChange> changes)
     {
-        if (_isUpdating)
+        string password = Password ?? string.Empty;
+        foreach (TextChange change in changes)
+        {
+            if (change.RemovedLength > 0)
+            {
+                password = password.Remove(change.Offset, change.RemovedLength);
+            }
+
+            if (change.AddedLength > 0)
+            {
+                password = password.Insert(change.Offset, Text.Substring(change.Offset, change.AddedLength));
+            }
+        }
+
+        return password;
+    }
+
+    private void UpdateDisplay()
+    {
+        string password = Password ?? string.Empty;
+        string display = IsPasswordRevealed ? password : new string(PasswordChar, password.Length);
+        if (Text == display)
         {
             return;
         }
 
-        if (IsPasswordRevealed)
+        int start = SelectionStart;
+        int length = SelectionLength;
+        _updatingDisplay = true;
+        try
         {
-            HandleRevealedModeUpdate();
-            return;
+            SetCurrentValue(TextProperty, display);
+            Select(start, length);
         }
-
-        HandleHiddenModeUpdate(textChanges);
-    }
-
-    /// <summary>
-    /// Handles updates when password is in revealed mode.
-    /// </summary>
-    private void HandleRevealedModeUpdate()
-    {
-        if (Password == Text)
+        finally
         {
-            return;
+            _updatingDisplay = false;
         }
-
-        UpdateWithLock(() =>
-        {
-            SetCurrentValue(PasswordProperty, Text);
-            RaisePasswordChangedEvent();
-        });
     }
-
-    /// <summary>
-    /// Handles updates when password is in hidden mode.
-    /// </summary>
-    /// <param name="textChanges">The text changes.</param>
-    private void HandleHiddenModeUpdate(ICollection<TextChange> textChanges)
-    {
-        var caretIndex = CaretIndex;
-        var newPassword = textChanges.Count > 0 ? _passwordHelper.GetNewPassword(textChanges) : Password;
-
-        UpdateWithLock(() =>
-        {
-            SetCurrentValue(TextProperty, new string(PasswordChar, newPassword?.Length ?? 0));
-            SetCurrentValue(PasswordProperty, newPassword);
-            CaretIndex = caretIndex;
-            RaisePasswordChangedEvent();
-        });
-    }
-
-    /// <summary>
-    /// Executes an action while preventing recursive updates.
-    /// </summary>
-    /// <param name="updateAction">The action to execute.</param>
-    private void UpdateWithLock(Action updateAction)
-    {
-        _isUpdating = true;
-        updateAction();
-        _isUpdating = false;
-    }
-
-    /// <summary>
-    /// Raises the <see cref="PasswordChangedEvent"/>.
-    /// </summary>
-    private void RaisePasswordChangedEvent() => RaiseEvent(new RoutedEventArgs(PasswordChangedEvent));
 
     /// <summary>
     /// Handles changes to the <see cref="Password"/> dependency property.
@@ -261,6 +233,7 @@ public partial class PasswordBox : TextBox
     {
         if (dependencyObject is PasswordBox passwordBox)
         {
+            passwordBox.UpdateDisplay();
             passwordBox.OnPasswordChanged();
         }
     }
