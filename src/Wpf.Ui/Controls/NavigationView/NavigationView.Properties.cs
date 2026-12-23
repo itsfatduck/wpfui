@@ -705,9 +705,17 @@ public partial class NavigationView
             return;
         }
 
+        ValueSource margin = DependencyPropertyHelper.GetValueSource(navigationView, FrameMarginProperty);
+        if (margin.BaseValueSource == BaseValueSource.Default)
+        {
+            navigationView.SetCurrentValue(
+                FrameMarginProperty,
+                e.NewValue is TitleBar ? FrameMarginDefault : default(Thickness)
+            );
+        }
+
         if (e.NewValue is null && e.OldValue is TitleBar oldValue)
         {
-            navigationView.FrameMargin = new Thickness(0);
             oldValue.Margin = new Thickness(0);
 
             if (navigationView.AutoSuggestBox?.Margin == AutoSuggestBoxMarginDefault)
@@ -723,7 +731,6 @@ public partial class NavigationView
             return;
         }
 
-        navigationView.FrameMargin = FrameMarginDefault;
         titleBar.Margin = TitleBarPaneOpenMarginDefault;
 
         if (navigationView.AutoSuggestBox?.Margin is { Bottom: 0, Left: 0, Right: 0, Top: 0 })
