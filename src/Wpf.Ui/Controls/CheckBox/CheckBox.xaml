@@ -13,7 +13,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="clr-namespace:Wpf.Ui.Controls"
     xmlns:converters="clr-namespace:Wpf.Ui.Converters"
-    xmlns:system="clr-namespace:System;assembly=mscorlib">
+    xmlns:system="clr-namespace:System;assembly=mscorlib"
+    xmlns:animations="clr-namespace:Wpf.Ui.Animations">
 
     <!--
         I don't see that CheckBox had combined states. Without it,
@@ -83,6 +84,7 @@
                                     CornerRadius="{TemplateBinding Border.CornerRadius}">
                                     <controls:SymbolIcon
                                         x:Name="ControlIcon"
+                                        animations:AnimationProperties.AnimationTagValue="1"
                                         HorizontalAlignment="Center"
                                         VerticalAlignment="Center"
                                         FontSize="{DynamicResource CheckBoxIconSize}"
@@ -95,13 +97,10 @@
                                                 <MultiBinding.Bindings>
                                                     <Binding Path="ActualWidth" RelativeSource="{RelativeSource Self}" />
                                                     <Binding Path="ActualHeight" RelativeSource="{RelativeSource Self}" />
-                                                    <Binding Path="Tag" RelativeSource="{RelativeSource Self}" />
+                                                    <Binding Path="(animations:AnimationProperties.AnimationTagValue)" RelativeSource="{RelativeSource Self}" />
                                                 </MultiBinding.Bindings>
                                             </MultiBinding>
                                         </controls:SymbolIcon.Clip>
-                                        <controls:SymbolIcon.Tag>
-                                            <system:Double>1</system:Double>
-                                        </controls:SymbolIcon.Tag>
                                     </controls:SymbolIcon>
                                 </Border>
                             </Border>
@@ -137,7 +136,7 @@
                                     <Storyboard>
                                         <DoubleAnimation
                                             Storyboard.TargetName="ControlIcon"
-                                            Storyboard.TargetProperty="Tag"
+                                            Storyboard.TargetProperty="(animations:AnimationProperties.AnimationTagValue)"
                                             From="0"
                                             To="1"
                                             Duration="{StaticResource CheckBoxAnimationDuration}">
@@ -148,6 +147,9 @@
                                     </Storyboard>
                                 </BeginStoryboard>
                             </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <RemoveStoryboard BeginStoryboardName="SlideIn" />
+                            </Trigger.ExitActions>
                         </Trigger>
                         <!--  Skip the animation when it becomes visible  -->
                         <Trigger Property="Visibility" Value="Visible">
