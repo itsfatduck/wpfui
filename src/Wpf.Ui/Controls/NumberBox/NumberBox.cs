@@ -315,18 +315,6 @@ public partial class NumberBox : Wpf.Ui.Controls.TextBox
         }
     }
 
-    /*/// <inheritdoc />
-    protected override void OnTextChanged(System.Windows.Controls.TextChangedEventArgs e)
-    {
-        base.OnTextChanged(e);
-
-        //if (new string[] { ",", ".", " " }.Any(s => Text.EndsWith(s)))
-        //    return;
-
-        //if (!_textUpdating)
-        //    UpdateValueToText();
-    }*/
-
     /// <inheritdoc />
     public override void OnApplyTemplate()
     {
@@ -385,27 +373,35 @@ public partial class NumberBox : Wpf.Ui.Controls.TextBox
         }
 
         _valueUpdating = true;
-
-        var newValue = Value;
-
-        if (newValue > Maximum)
+        try
         {
-            SetCurrentValue(ValueProperty, Maximum);
+            double? newValue = Clamp(Value);
+            if (!Equals(Value, newValue))
+            {
+                SetCurrentValue(ValueProperty, newValue);
+            }
+
+            if (!Equals(oldValue, Value))
+            {
+                RaiseEvent(new NumberBoxValueChangedEventArgs(oldValue, Value, this));
+            }
+
+            UpdateTextToValue();
+        }
+        finally
+        {
+            _valueUpdating = false;
+        }
+    }
+
+    private double? Clamp(double? value)
+    {
+        if (value > Maximum)
+        {
+            return Maximum;
         }
 
-        if (newValue < Minimum)
-        {
-            SetCurrentValue(ValueProperty, Minimum);
-        }
-
-        if (!Equals(newValue, oldValue))
-        {
-            RaiseEvent(new NumberBoxValueChangedEventArgs(oldValue, newValue, this));
-        }
-
-        UpdateTextToValue();
-
-        _valueUpdating = false;
+        return value < Minimum ? Minimum : value;
     }
 
     /// <summary>
@@ -471,21 +467,15 @@ public partial class NumberBox : Wpf.Ui.Controls.TextBox
             return;
         }
 
-        var numberParser = NumberFormatter as INumberParser;
-        var value = numberParser!.ParseDouble(text);
-
-        if (value > Maximum)
+        double? parsed = (NumberFormatter as INumberParser)?.ParseDouble(text);
+        if (parsed is not double number || double.IsNaN(number) || double.IsInfinity(number))
         {
-            value = Maximum;
+            UpdateTextToValue();
+            return;
         }
 
-        if (value < Minimum)
-        {
-            value = Minimum;
-        }
-
-        // Clamping can leave Value unchanged, so OnValueChanged will not refresh the text.
-        if (value is null || Equals(Value, value))
+        double? value = Clamp(number);
+        if (Equals(Value, value))
         {
             UpdateTextToValue();
 

@@ -131,6 +131,74 @@ public class NumberBoxTests
             Assert.Equal(expected.ToString(), box.Text);
         });
 
+    [Fact]
+    public Task ValueChanged_ReportsOnlyChangesToTheEffectiveValue() =>
+        ControlTestWindow.RunAsync(window =>
+        {
+            var box = new NumberBox
+            {
+                Minimum = 1000,
+                Maximum = 2000,
+                Value = 1500,
+            };
+            var changes = new List<(double? Old, double? New)>();
+            box.ValueChanged += (_, e) =>
+            {
+                Assert.Equal(box.Value, e.NewValue);
+                changes.Add((e.OldValue, e.NewValue));
+            };
+
+            box.Value = 12;
+            box.Value = 15;
+            box.Value = 4000;
+            box.Value = null;
+
+            Assert.Equal([(1500d, 1000d), (1000d, 2000d), (2000d, null)], changes);
+            return Task.CompletedTask;
+        });
+
+    [Theory]
+    [InlineData("NaN")]
+    [InlineData("1e999")]
+    [InlineData("-1e999")]
+    public Task Enter_DiscardsNonFiniteInput(string input) =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            var box = new NumberBox { Value = 7 };
+            window.Content = box;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var changes = 0;
+            box.ValueChanged += (_, _) => changes++;
+
+            box.Text = input;
+            ReleaseKey(box, Key.Enter);
+
+            Assert.Equal(7, box.Value);
+            Assert.Equal("7", box.Text);
+            Assert.Equal(0, changes);
+        });
+
+    [Fact]
+    public Task ValueChanged_CanRestoreTheOldValueWithoutRaisingAnotherEvent() =>
+        ControlTestWindow.RunAsync(window =>
+        {
+            var box = new NumberBox { Value = 7 };
+            int changes = 0;
+            box.ValueChanged += (_, e) =>
+            {
+                if (++changes <= 2)
+                {
+                    box.Value = e.OldValue;
+                }
+            };
+
+            box.Value = 10;
+            Assert.Equal(1, changes);
+            Assert.Equal(7, box.Value);
+            Assert.Equal("7", box.Text);
+            return Task.CompletedTask;
+        });
+
     private static void ReleaseKey(NumberBox box, Key key)
     {
         var args = new KeyEventArgs(
