@@ -72,7 +72,7 @@
                     Margin="0"
                     Content="{TemplateBinding PaneHeader}" />
 
-                <ItemsControl
+                <controls:NavigationViewItemsControl
                     x:Name="PART_MenuItemsItemsControl"
                     Grid.Column="2"
                     AutomationProperties.AutomationId="NavigationItems"
@@ -88,7 +88,7 @@
                                 Orientation="Horizontal" />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
-                </ItemsControl>
+                </controls:NavigationViewItemsControl>
 
                 <!--  Auto Suggest Box  -->
                 <ContentPresenter Grid.Column="3" Content="{TemplateBinding AutoSuggestBox}" />
@@ -99,7 +99,7 @@
                     Margin="0"
                     Content="{TemplateBinding PaneFooter}" />
 
-                <ItemsControl
+                <controls:NavigationViewItemsControl
                     x:Name="PART_FooterMenuItemsItemsControl"
                     Grid.Column="5"
                     AutomationProperties.AutomationId="NavigationFooterItems"
@@ -115,7 +115,7 @@
                                 Orientation="Horizontal" />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
-                </ItemsControl>
+                </controls:NavigationViewItemsControl>
             </Grid>
         </Grid>
     </ControlTemplate>

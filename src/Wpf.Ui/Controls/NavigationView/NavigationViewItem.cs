@@ -79,7 +79,7 @@ public class NavigationViewItem
         nameof(IsExpanded),
         typeof(bool),
         typeof(NavigationViewItem),
-        new PropertyMetadata(false)
+        new PropertyMetadata(false, OnIsExpandedChanged)
     );
 
     /// <summary>Identifies the <see cref="Icon"/> dependency property.</summary>
@@ -388,6 +388,14 @@ public class NavigationViewItem
         {
             navigationView.OnNavigationViewItemClick(this);
         }
+        else if (
+            AutomationPeer.ListenerExists(AutomationEvents.InvokePatternOnInvoked)
+            && UIElementAutomationPeer.CreatePeerForElement(this) is { } peer
+            && peer.GetPattern(PatternInterface.Invoke) is not null
+        )
+        {
+            peer.RaiseAutomationEvent(AutomationEvents.InvokePatternOnInvoked);
+        }
 
         base.OnClick();
     }
@@ -451,9 +459,19 @@ public class NavigationViewItem
         e.Handled = true;
     }
 
+    internal void InvokeFromAutomation() => OnClick();
+
     protected override AutomationPeer OnCreateAutomationPeer()
     {
         return new NavigationViewItemAutomationPeer(this);
+    }
+
+    private static void OnIsExpandedChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (UIElementAutomationPeer.FromElement((NavigationViewItem)d) is NavigationViewItemAutomationPeer peer)
+        {
+            peer.NotifyExpansion((bool)e.NewValue);
+        }
     }
 
     private void OnMenuItems_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)

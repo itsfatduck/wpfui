@@ -105,7 +105,7 @@
                     </Grid>
                 </Grid>
             </Border>
-            <ItemsControl
+            <controls:NavigationViewItemsControl
                 x:Name="MenuItemsPresenter"
                 Grid.Row="1"
                 AutomationProperties.AutomationId="NavigationItemItems"
@@ -198,7 +198,7 @@
                         </Setter>
                     </Style>
                 </ItemsControl.Resources>
-            </ItemsControl>
+            </controls:NavigationViewItemsControl>
         </Grid>
         <ControlTemplate.Triggers>
 
@@ -381,7 +381,7 @@
                             CanContentScroll="True"
                             HorizontalScrollBarVisibility="Disabled"
                             VerticalScrollBarVisibility="Auto">
-                            <ItemsControl
+                            <controls:NavigationViewItemsControl
                                 x:Name="PART_MenuItemsItemsControl"
                                 AutomationProperties.AutomationId="NavigationItems"
                                 Focusable="False"
@@ -393,7 +393,7 @@
                                         <StackPanel Margin="0" IsItemsHost="True" />
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
-                            </ItemsControl>
+                            </controls:NavigationViewItemsControl>
                         </controls:DynamicScrollViewer>
 
                         <!--  Separator/Shadow for Footer  -->
@@ -411,7 +411,7 @@
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
 
-                            <ItemsControl
+                            <controls:NavigationViewItemsControl
                                 x:Name="PART_FooterMenuItemsItemsControl"
                                 Grid.Row="0"
                                 Margin="0,0,0,4"
@@ -425,7 +425,7 @@
                                         <StackPanel Margin="0" IsItemsHost="True" />
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
-                            </ItemsControl>
+                            </controls:NavigationViewItemsControl>
 
                             <ContentPresenter
                                 Grid.Row="1"

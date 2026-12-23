@@ -78,7 +78,7 @@
                         Visibility="Collapsed" />
                 </Grid>
             </Border>
-            <ItemsControl
+            <controls:NavigationViewItemsControl
                 Grid.Row="1"
                 Focusable="False"
                 ItemsSource="{TemplateBinding MenuItemsSource}"
@@ -165,7 +165,7 @@
                         </Setter>
                     </Style>
                 </ItemsControl.Resources>
-            </ItemsControl>
+            </controls:NavigationViewItemsControl>
         </Grid>
         <ControlTemplate.Triggers>
             <Trigger Property="IsPaneOpen" Value="True">

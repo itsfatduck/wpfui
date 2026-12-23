@@ -9,6 +9,7 @@ using System.Collections;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Diagnostics;
+using System.Windows.Automation.Peers;
 using System.Windows.Input;
 
 // ReSharper disable once CheckNamespace
@@ -57,7 +58,24 @@ public partial class NavigationView : System.Windows.Controls.Control, INavigati
     }
 
     /// <inheritdoc/>
-    public INavigationViewItem? SelectedItem { get; protected set; }
+    public INavigationViewItem? SelectedItem
+    {
+        get;
+        protected set
+        {
+            if (field == value)
+            {
+                return;
+            }
+
+            INavigationViewItem? previous = field;
+            field = value;
+            if (UIElementAutomationPeer.FromElement(this) is NavigationViewAutomationPeer peer)
+            {
+                peer.NotifySelection(previous, value);
+            }
+        }
+    }
 
     protected Dictionary<string, INavigationViewItem> PageIdOrTargetTagNavigationViewsDictionary { get; } =
     [];
@@ -226,6 +244,9 @@ public partial class NavigationView : System.Windows.Controls.Control, INavigati
 
         _ = NavigateInternal(navigationViewItem);
     }
+
+    /// <inheritdoc />
+    protected override AutomationPeer OnCreateAutomationPeer() => new NavigationViewAutomationPeer(this);
 
     protected virtual void BreadcrumbBarOnItemClicked(
         BreadcrumbBar sender,

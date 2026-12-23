@@ -6,11 +6,14 @@
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
+using System.Windows.Input;
+using System.Windows.Threading;
 
 namespace Wpf.Ui.Controls;
 
 internal class NavigationViewItemAutomationPeer
     : FrameworkElementAutomationPeer,
+        IInvokeProvider,
         IExpandCollapseProvider,
         ISelectionItemProvider
 {
@@ -27,82 +30,96 @@ internal class NavigationViewItemAutomationPeer
         return "NavigationItem";
     }
 
-    protected override AutomationControlType GetAutomationControlTypeCore()
+    private bool CanInvoke =>
+        _owner.TargetPageType is null && (!_owner.HasMenuItems || _owner.Command is not null);
+
+    protected override AutomationControlType GetAutomationControlTypeCore() =>
+        _owner.TargetPageType is not null ? AutomationControlType.TabItem
+        : CanInvoke ? AutomationControlType.Button
+        : AutomationControlType.MenuItem;
+
+    public override object? GetPattern(PatternInterface patternInterface) =>
+        patternInterface switch
+        {
+            PatternInterface.SelectionItem when _owner.TargetPageType is not null => this,
+            PatternInterface.Invoke when CanInvoke => this,
+            PatternInterface.ExpandCollapse when _owner.HasMenuItems => this,
+            _ => base.GetPattern(patternInterface),
+        };
+
+    public ExpandCollapseState ExpandCollapseState =>
+        !_owner.HasMenuItems ? ExpandCollapseState.LeafNode
+        : _owner.IsExpanded ? ExpandCollapseState.Expanded
+        : ExpandCollapseState.Collapsed;
+
+    public void Collapse() => SetExpanded(false);
+
+    public void Expand() => SetExpanded(true);
+
+    private void SetExpanded(bool expanded)
     {
-        return AutomationControlType.TabItem;
+        _ = GetActiveNavigation();
+        if (_owner.HasMenuItems && _owner.IsExpanded != expanded)
+        {
+            _owner.SetCurrentValue(NavigationViewItem.IsExpandedProperty, expanded);
+        }
     }
 
-    public override object GetPattern(PatternInterface patternInterface)
+    internal void NotifyExpansion(bool expanded) =>
+        RaisePropertyChangedEvent(
+            ExpandCollapsePatternIdentifiers.ExpandCollapseStateProperty,
+            expanded ? ExpandCollapseState.Collapsed : ExpandCollapseState.Expanded,
+            expanded ? ExpandCollapseState.Expanded : ExpandCollapseState.Collapsed
+        );
+
+    void IInvokeProvider.Invoke()
     {
-        // Only provide expand collapse pattern if we have children! https://github.com/microsoft/microsoft-ui-xaml/blob/50177b54e88e923e24440df679bdf984b0048ab4/src/controls/dev/NavigationView/NavigationViewItemAutomationPeer.cpp#L52
+        NavigationView navigation = GetActiveNavigation();
+        if (!CanInvoke)
+        {
+            throw new ElementNotAvailableException();
+        }
+
+        ICommand? command = _owner.Command;
+        object? parameter = _owner.CommandParameter;
+        IInputElement? target = _owner.CommandTarget;
+        object? context = _owner.DataContext;
+        _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            if (
+                _owner.IsLoaded
+                && _owner.IsMenuElement
+                && _owner.IsEnabled
+                && CanInvoke
+                && NavigationView.GetNavigationParent(_owner) == navigation
+                && ReferenceEquals(_owner.DataContext, context)
+                && _owner.Command == command
+                && ReferenceEquals(_owner.CommandParameter, parameter)
+                && ReferenceEquals(_owner.CommandTarget, target)
+            )
+            {
+                _owner.InvokeFromAutomation();
+            }
+        });
+    }
+
+    private NavigationView GetActiveNavigation()
+    {
+        if (!_owner.IsEnabled)
+        {
+            throw new ElementNotEnabledException();
+        }
+
         if (
-            patternInterface == PatternInterface.SelectionItem
-            || (patternInterface == PatternInterface.ExpandCollapse && _owner is { HasMenuItems: true })
+            !_owner.IsLoaded
+            || !_owner.IsMenuElement
+            || NavigationView.GetNavigationParent(_owner) is not { } navigation
         )
         {
-            return this;
+            throw new ElementNotAvailableException();
         }
 
-        return base.GetPattern(patternInterface);
-    }
-
-    public ExpandCollapseState ExpandCollapseState
-    {
-        get
-        {
-            if (!_owner.HasMenuItems)
-            {
-                return ExpandCollapseState.LeafNode;
-            }
-
-            return _owner.IsExpanded ? ExpandCollapseState.Expanded : ExpandCollapseState.Collapsed;
-        }
-    }
-
-    public void Collapse()
-    {
-        if (!_owner.HasMenuItems)
-        {
-            return;
-        }
-
-        ExpandCollapseState oldState = ExpandCollapseState;
-
-        if (oldState == ExpandCollapseState.Collapsed)
-        {
-            return;
-        }
-
-        _owner.SetCurrentValue(NavigationViewItem.IsExpandedProperty, false);
-
-        RaisePropertyChangedEvent(
-            ExpandCollapsePatternIdentifiers.ExpandCollapseStateProperty,
-            oldState,
-            ExpandCollapseState.Collapsed
-        );
-    }
-
-    public void Expand()
-    {
-        if (!_owner.HasMenuItems)
-        {
-            return;
-        }
-
-        ExpandCollapseState oldState = ExpandCollapseState;
-
-        if (oldState == ExpandCollapseState.Expanded)
-        {
-            return;
-        }
-
-        _owner.SetCurrentValue(NavigationViewItem.IsExpandedProperty, true);
-
-        RaisePropertyChangedEvent(
-            ExpandCollapsePatternIdentifiers.ExpandCollapseStateProperty,
-            oldState,
-            ExpandCollapseState.Expanded
-        );
+        return navigation;
     }
 
     protected override AutomationPeer GetLabeledByCore()
@@ -139,8 +156,15 @@ internal class NavigationViewItemAutomationPeer
 
     void ISelectionItemProvider.AddToSelection()
     {
-        // This is a single select control, so just select the item.
-        ((ISelectionItemProvider)this).Select();
+        NavigationView navigation = GetActiveNavigation();
+        if (navigation.SelectedItem is null)
+        {
+            ((ISelectionItemProvider)this).Select();
+        }
+        else if (navigation.SelectedItem != _owner)
+        {
+            throw new InvalidOperationException("NavigationView only supports a single selection.");
+        }
     }
 
     bool ISelectionItemProvider.IsSelected
@@ -176,26 +200,23 @@ internal class NavigationViewItemAutomationPeer
 
     void ISelectionItemProvider.RemoveFromSelection()
     {
-        if (NavigationView.GetNavigationParent(_owner) is not { } navigationView)
+        if (GetActiveNavigation().SelectedItem == _owner)
         {
-            return;
+            throw new InvalidOperationException("The current page must remain selected.");
         }
-
-        if (!Equals(navigationView.SelectedItem, _owner))
-        {
-            return;
-        }
-
-        navigationView.ClearSelectedItem();
     }
 
     void ISelectionItemProvider.Select()
     {
-        if (NavigationView.GetNavigationParent(_owner) is not { } navigationView)
+        NavigationView navigationView = GetActiveNavigation();
+        if (_owner.TargetPageType is null)
         {
-            return;
+            throw new ElementNotAvailableException();
         }
 
-        navigationView.OnNavigationViewItemClick(_owner);
+        if (navigationView.SelectedItem != _owner)
+        {
+            navigationView.OnNavigationViewItemClick(_owner);
+        }
     }
 }
