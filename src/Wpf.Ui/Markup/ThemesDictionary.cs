@@ -52,6 +52,10 @@ public class ThemesDictionary : ResourceDictionary
             _ => "Light",
         };
 
-        Source = new Uri($"{ApplicationThemeManager.ThemesDictionaryPath}{themeName}.xaml", UriKind.Absolute);
+        var source = new Uri($"{ApplicationThemeManager.ThemesDictionaryPath}{themeName}.xaml", UriKind.Absolute);
+        if (Source != source)
+        {
+            Source = source;
+        }
     }
 }
