@@ -25,6 +25,8 @@ namespace Wpf.Ui.Controls;
 [StyleTypedProperty(Property = nameof(ItemContainerStyle), StyleTargetType = typeof(BreadcrumbBarItem))]
 public class BreadcrumbBar : System.Windows.Controls.ItemsControl
 {
+    private BreadcrumbBarItem? _lastContainer;
+
     /// <summary>Identifies the <see cref="Command"/> dependency property.</summary>
     public static readonly DependencyProperty CommandProperty = DependencyProperty.Register(
         nameof(Command),
@@ -82,8 +84,7 @@ public class BreadcrumbBar : System.Windows.Controls.ItemsControl
     {
         SetValue(TemplateButtonCommandProperty, new RelayCommand<object>(OnTemplateButtonClick));
 
-        Loaded += OnLoaded;
-        Unloaded += OnUnloaded;
+        ItemContainerGenerator.StatusChanged += ItemContainerGeneratorOnStatusChanged;
     }
 
     protected virtual void OnItemClicked(object item, int index)
@@ -91,14 +92,14 @@ public class BreadcrumbBar : System.Windows.Controls.ItemsControl
         var args = new BreadcrumbBarItemClickedEventArgs(ItemClickedEvent, this, item, index);
         RaiseEvent(args);
 
-        if (Command?.CanExecute(item) ?? false)
+        ICommand? command = Command;
+        if (command?.CanExecute(item) == true)
         {
-            Command.Execute(item);
+            command.Execute(item);
         }
-
-        if (Command?.CanExecute(null) ?? false)
+        else if (command?.CanExecute(null) == true)
         {
-            Command.Execute(null);
+            command.Execute(null);
         }
     }
 
@@ -112,83 +113,57 @@ public class BreadcrumbBar : System.Windows.Controls.ItemsControl
         return new BreadcrumbBarItem();
     }
 
-    private void OnLoaded(object sender, RoutedEventArgs e)
+    protected override void OnItemsChanged(NotifyCollectionChangedEventArgs e)
     {
-        ItemContainerGenerator.ItemsChanged += ItemContainerGeneratorOnItemsChanged;
-        ItemContainerGenerator.StatusChanged += ItemContainerGeneratorOnStatusChanged;
-
+        base.OnItemsChanged(e);
         UpdateLastContainer();
-    }
-
-    private void OnUnloaded(object sender, RoutedEventArgs e)
-    {
-        Loaded -= OnLoaded;
-        Unloaded -= OnUnloaded;
-
-        ItemContainerGenerator.ItemsChanged -= ItemContainerGeneratorOnItemsChanged;
-        ItemContainerGenerator.StatusChanged -= ItemContainerGeneratorOnStatusChanged;
     }
 
     private void ItemContainerGeneratorOnStatusChanged(object? sender, EventArgs e)
     {
-        if (ItemContainerGenerator.Status != GeneratorStatus.ContainersGenerated)
-        {
-            return;
-        }
-
-        if (ItemContainerGenerator.Items.Count <= 1)
+        if (ItemContainerGenerator.Status == GeneratorStatus.ContainersGenerated)
         {
             UpdateLastContainer();
-
-            return;
         }
-
-        InteractWithItemContainer(
-            2,
-            static item => item.SetCurrentValue(BreadcrumbBarItem.IsLastProperty, false)
-        );
-        UpdateLastContainer();
     }
 
-    private void ItemContainerGeneratorOnItemsChanged(object sender, ItemsChangedEventArgs e)
+    private void UpdateLastContainer()
     {
-        if (e.Action != NotifyCollectionChangedAction.Remove)
+        BreadcrumbBarItem? last =
+            Items.Count == 0
+                ? null
+                : ItemContainerGenerator.ContainerFromIndex(Items.Count - 1) as BreadcrumbBarItem;
+        if (ReferenceEquals(_lastContainer, last))
         {
             return;
         }
 
-        UpdateLastContainer();
+        _lastContainer?.SetCurrentValue(BreadcrumbBarItem.IsLastProperty, false);
+        _lastContainer = last;
+        last?.SetCurrentValue(BreadcrumbBarItem.IsLastProperty, true);
     }
 
     private void OnTemplateButtonClick(object? obj)
     {
+        int index;
+        if (obj is ButtonBase { TemplatedParent: BreadcrumbBarItem container })
+        {
+            index = ItemContainerGenerator.IndexFromContainer(container);
+            obj = container.Content;
+        }
+        else
+        {
+            index = Items.IndexOf(obj);
+        }
+
         if (obj is null)
         {
             throw new ArgumentNullException("Item content is null");
         }
 
-        DependencyObject container = ItemContainerGenerator.ContainerFromItem(obj);
-        int index = ItemContainerGenerator.IndexFromContainer(container);
-
-        OnItemClicked(obj, index);
-    }
-
-    private void InteractWithItemContainer(int offsetFromEnd, Action<BreadcrumbBarItem> action)
-    {
-        if (ItemContainerGenerator.Items.Count <= 0)
+        if (index >= 0)
         {
-            return;
+            OnItemClicked(obj, index);
         }
-
-        var item = ItemContainerGenerator.Items[^offsetFromEnd];
-        var container = (BreadcrumbBarItem)ItemContainerGenerator.ContainerFromItem(item);
-
-        action.Invoke(container);
     }
-
-    private void UpdateLastContainer() =>
-        InteractWithItemContainer(
-            1,
-            static item => item.SetCurrentValue(BreadcrumbBarItem.IsLastProperty, true)
-        );
 }
