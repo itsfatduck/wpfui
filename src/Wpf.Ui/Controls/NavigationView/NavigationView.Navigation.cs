@@ -32,12 +32,11 @@ public partial class NavigationView
 
     private INavigationViewPageProvider? _pageService;
 
-    private int _currentIndexInJournal;
     private int _navigationVersion;
     private object? _pendingContent;
 
     /// <inheritdoc />
-    public bool CanGoBack => Journal.Count > 1 && _currentIndexInJournal >= 0;
+    public bool CanGoBack => Journal.Count > 1;
 
     /// <inheritdoc />
     public void SetPageProviderService(INavigationViewPageProvider navigationViewPageProvider) =>
@@ -122,24 +121,7 @@ public partial class NavigationView
     }
 
     /// <inheritdoc />
-    public virtual bool GoForward()
-    {
-        throw new NotImplementedException();
-
-        /*if (Journal.Count <= 1)
-        {
-            return false;
-        }
-
-        _currentIndexInJournal += 1;
-
-        if (_currentIndexInJournal > Journal.Count - 1)
-        {
-            return false;
-        }
-
-        return Navigate(Journal[_currentIndexInJournal]);*/
-    }
+    public virtual bool GoForward() => throw new NotImplementedException();
 
     /// <inheritdoc />
     public virtual bool GoBack()
@@ -162,10 +144,9 @@ public partial class NavigationView
     /// <inheritdoc />
     public virtual void ClearJournal()
     {
-        _currentIndexInJournal = 0;
-
         Journal.Clear();
         _complexNavigationStackHistory.Clear();
+        SetCurrentValue(IsBackEnabledProperty, CanGoBack);
     }
 
     private void RemoveMenuItems(HashSet<INavigationViewItem> removed)
@@ -226,7 +207,6 @@ public partial class NavigationView
             }
         }
 
-        _currentIndexInJournal = Journal.Count;
         SetCurrentValue(IsBackEnabledProperty, CanGoBack);
         if (PageToNavigationItemDictionary.Values.Any(removed.Contains))
         {
@@ -313,23 +293,18 @@ public partial class NavigationView
 
     private void AddToJournal(INavigationViewItem viewItem, bool isBackwardsNavigated)
     {
-        if (isBackwardsNavigated)
+        if (isBackwardsNavigated && Journal.Count >= 2 && Journal[^2] == viewItem.Id)
         {
-            Journal.RemoveAt(Journal.LastIndexOf(Journal[^2]));
-            Journal.RemoveAt(Journal.LastIndexOf(Journal[^1]));
-
-            _currentIndexInJournal -= 2;
+            Journal.RemoveAt(Journal.Count - 1);
         }
-
-        if (Journal.Count == 0 || Journal[^1] != viewItem.Id)
+        else if (Journal.Count == 0 || Journal[^1] != viewItem.Id)
         {
             Journal.Add(viewItem.Id);
-            _currentIndexInJournal++;
         }
 
         SetCurrentValue(IsBackEnabledProperty, CanGoBack);
 
-        Debug.WriteLineIf(EnableDebugMessages, $"JOURNAL INDEX {_currentIndexInJournal}");
+        Debug.WriteLineIf(EnableDebugMessages, $"JOURNAL COUNT {Journal.Count}");
 
         if (Journal.Count > 0)
         {
