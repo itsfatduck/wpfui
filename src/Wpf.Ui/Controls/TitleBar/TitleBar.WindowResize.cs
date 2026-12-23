@@ -20,7 +20,11 @@ public partial class TitleBar
 
     private IntPtr GetWindowBorderHitTestResult(IntPtr hwnd, IntPtr lParam)
     {
-        if (_currentWindow is not { } window || !PInvoke.GetWindowRect(new HWND(hwnd), out RECT windowRect))
+        if (
+            _currentWindow is not { } window
+            || !window.CanResize()
+            || !PInvoke.GetWindowRect(new HWND(hwnd), out RECT windowRect)
+        )
         {
             return (IntPtr)PInvoke.HTNOWHERE;
         }

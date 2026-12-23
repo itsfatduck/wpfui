@@ -7,18 +7,16 @@ namespace Wpf.Ui.Extensions;
 
 internal static class UiElementExtensions
 {
+    internal static bool CanResize(this Window window) =>
+        window.WindowState == WindowState.Normal
+        && window.ResizeMode is ResizeMode.CanResize or ResizeMode.CanResizeWithGrip;
+
     /// <summary>
     /// Do not call it outside of NCHITTEST, NCLBUTTONUP, NCLBUTTONDOWN messages!
     /// </summary>
     /// <returns><see langword="true" /> if mouse is over the element. <see langword="false" /> otherwise.</returns>
     public static bool IsMouseOverElement(this UIElement element, IntPtr lParam)
     {
-        // This method will be invoked very often and must be as simple as possible.
-        if (lParam == IntPtr.Zero)
-        {
-            return false;
-        }
-
         try
         {
             // Ensure the visual is connected to a presentation source (needed for PointFromScreen).
@@ -27,7 +25,8 @@ internal static class UiElementExtensions
                 return false;
             }
 
-            var mousePosition = new Point(Get_X_LParam(lParam), Get_Y_LParam(lParam));
+            long position = lParam.ToInt64();
+            var mousePosition = new Point(unchecked((short)position), unchecked((short)(position >> 16)));
 
             // If element is Panel, check if children at mousePosition is with IsHitTestVisible false.
             return new Rect(default, element.RenderSize).Contains(element.PointFromScreen(mousePosition))
@@ -41,16 +40,6 @@ internal static class UiElementExtensions
         {
             return false;
         }
-    }
-
-    private static int Get_X_LParam(IntPtr lParam)
-    {
-        return (short)(lParam.ToInt32() & 0xFFFF);
-    }
-
-    private static int Get_Y_LParam(IntPtr lParam)
-    {
-        return (short)(lParam.ToInt32() >> 16);
     }
 
     private static bool IsChildHitTestVisibleAtPointFromScreen(

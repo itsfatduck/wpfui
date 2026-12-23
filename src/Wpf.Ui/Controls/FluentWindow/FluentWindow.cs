@@ -18,6 +18,7 @@ namespace Wpf.Ui.Controls;
 public class FluentWindow : System.Windows.Window
 {
     private WindowInteropHelper? _interopHelper = null;
+    private WindowChrome? _windowChrome;
 
     /// <summary>
     /// Gets contains helper for accessing this window handle.
@@ -105,7 +106,25 @@ public class FluentWindow : System.Windows.Window
             typeof(FluentWindow),
             new FrameworkPropertyMetadata(typeof(FluentWindow))
         );
+        ResizeModeProperty.OverrideMetadata(typeof(FluentWindow), new FrameworkPropertyMetadata(OnResizeChanged));
+        WindowStateProperty.OverrideMetadata(typeof(FluentWindow), new FrameworkPropertyMetadata(OnResizeChanged));
     }
+
+    private static void OnResizeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var window = (FluentWindow)d;
+        if (
+            window._windowChrome is { IsFrozen: false } chrome
+            && ReferenceEquals(chrome, WindowChrome.GetWindowChrome(window))
+            && DependencyPropertyHelper.GetValueSource(chrome, WindowChrome.ResizeBorderThicknessProperty)
+                .BaseValueSource == BaseValueSource.Default
+        )
+        {
+            chrome.SetCurrentValue(WindowChrome.ResizeBorderThicknessProperty, window.GetResizeBorderThickness());
+        }
+    }
+
+    private Thickness GetResizeBorderThickness() => this.CanResize() ? new Thickness(4) : default;
 
     private void OnApplicationThemeManagerChanged(
         ApplicationTheme currentApplicationTheme,
@@ -280,12 +299,12 @@ public class FluentWindow : System.Windows.Window
     /// </summary>
     protected virtual void OnExtendsContentIntoTitleBarChanged(bool oldValue, bool newValue)
     {
-        // AllowsTransparency = true;
         SetCurrentValue(WindowStyleProperty, WindowStyle.SingleBorderWindow);
 
-        // WindowStyleProperty.OverrideMetadata(typeof(FluentWindow), new FrameworkPropertyMetadata(WindowStyle.SingleBorderWindow));
-        // AllowsTransparencyProperty.OverrideMetadata(typeof(FluentWindow), new FrameworkPropertyMetadata(false));
-        _ = UnsafeNativeMethods.RemoveWindowTitlebarContents(this);
+        if (InteropHelper.Handle != IntPtr.Zero)
+        {
+            _ = UnsafeNativeMethods.RemoveWindowTitlebarContents(InteropHelper.Handle);
+        }
     }
 
     /// <summary>
@@ -297,21 +316,20 @@ public class FluentWindow : System.Windows.Window
         {
             if (Utilities.IsCompositionEnabled)
             {
-                WindowChrome.SetWindowChrome(
-                    this,
-                    new WindowChrome
-                    {
-                        CaptionHeight = 0,
-                        CornerRadius = default,
-                        GlassFrameThickness =
-                            WindowBackdropType == WindowBackdropType.None
-                                ? new Thickness(0.00001)
-                                : new Thickness(-1), // 0.00001 so there's no glass frame drawn around the window, but the border is still drawn.
-                        ResizeBorderThickness =
-                            ResizeMode == ResizeMode.NoResize ? default : new Thickness(4),
-                        UseAeroCaptionButtons = false,
-                    }
-                );
+                // Near-zero glass keeps the window border when the backdrop is off.
+                _windowChrome = new WindowChrome
+                {
+                    CaptionHeight = 0,
+                    CornerRadius = default,
+                    GlassFrameThickness =
+                        WindowBackdropType == WindowBackdropType.None ? new Thickness(0.00001) : new Thickness(-1),
+                    UseAeroCaptionButtons = false,
+                };
+
+                // Replace WindowChrome's system binding with a default that a caller can still override.
+                _windowChrome.ClearValue(WindowChrome.ResizeBorderThicknessProperty);
+                _windowChrome.SetCurrentValue(WindowChrome.ResizeBorderThicknessProperty, GetResizeBorderThickness());
+                WindowChrome.SetWindowChrome(this, _windowChrome);
             }
         }
         catch (COMException)
