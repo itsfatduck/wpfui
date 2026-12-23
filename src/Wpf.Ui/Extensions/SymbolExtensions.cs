@@ -3,7 +3,6 @@
 // Copyright (C) Leszek Pomianowski and WPF UI Contributors.
 // All Rights Reserved.
 
-using System.Text;
 using Wpf.Ui.Controls;
 
 namespace Wpf.Ui.Extensions;
@@ -34,16 +33,15 @@ public static class SymbolExtensions
     /// <summary>
     /// Converts <see cref="SymbolRegular"/> to <see langword="string"/> based on the ID.
     /// </summary>
-    public static string GetString(this SymbolRegular icon)
-    {
-        return Encoding.Unicode.GetString(BitConverter.GetBytes((int)icon)).TrimEnd('\0');
-    }
+    public static string GetString(this SymbolRegular icon) => GetGlyph((int)icon);
 
     /// <summary>
     /// Converts <see cref="SymbolFilled"/> to <see langword="string"/> based on the ID.
     /// </summary>
-    public static string GetString(this SymbolFilled icon)
-    {
-        return Encoding.Unicode.GetString(BitConverter.GetBytes((int)icon)).TrimEnd('\0');
-    }
+    public static string GetString(this SymbolFilled icon) => GetGlyph((int)icon);
+
+    private static string GetGlyph(int codePoint) =>
+        codePoint is <= 0 or > 0x10FFFF or (>= 0xD800 and <= 0xDFFF)
+            ? string.Empty
+            : char.ConvertFromUtf32(codePoint);
 }

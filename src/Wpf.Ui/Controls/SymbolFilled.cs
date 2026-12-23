@@ -7,7 +7,7 @@ namespace Wpf.Ui.Controls;
 
 /// <summary>
 /// Represents a list of filled Fluent System Icons <c>v.1.1.316</c>.
-/// <para>May be converted to <see langword="char"/> using <c>GetGlyph()</c> or to <see langword="string"/> using <c>GetString()</c></para>
+/// <para>Use <c>GetString()</c> for the glyph. Some symbols require two UTF-16 code units.</para>
 /// </summary>
 #pragma warning disable CS1591
 public enum SymbolFilled
@@ -16,8 +16,6 @@ public enum SymbolFilled
     /// Actually, this icon is not empty, but makes it easier to navigate.
     /// </summary>
     Empty = 0x0,
-
-    // Automatically generated, may contain bugs.
 
     AccessTime20 = 0xE000,
     Accessibility32 = 0xE001,

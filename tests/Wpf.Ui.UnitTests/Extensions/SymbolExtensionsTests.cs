@@ -29,34 +29,39 @@ public class SymbolExtensionsTests
     }
 
     [Fact]
-    public void GivenAllRegularSymbols_GetString_ReturnsValidString()
+    public void GetString_EncodesEachSymbolAsOneUnicodeScalar()
     {
-        foreach (SymbolRegular regularSymbol in Enum.GetValues(typeof(SymbolRegular)))
+        foreach (SymbolRegular icon in Enum.GetValues<SymbolRegular>())
         {
-            if (regularSymbol == SymbolRegular.Empty)
-            {
-                continue;
-            }
+            AssertGlyph((int)icon, icon.GetString());
+        }
 
-            var receivedString = regularSymbol.GetString();
-
-            Assert.NotEqual(string.Empty, receivedString);
+        foreach (SymbolFilled icon in Enum.GetValues<SymbolFilled>())
+        {
+            AssertGlyph((int)icon, icon.GetString());
         }
     }
 
-    [Fact]
-    public void GivenAllFilledSymbols_GetString_ReturnsValidString()
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0xD800)]
+    [InlineData(0xDFFF)]
+    [InlineData(0x110000)]
+    public void GetString_IgnoresInvalidCodePoints(int codePoint)
     {
-        foreach (SymbolFilled filledSymbol in Enum.GetValues(typeof(SymbolFilled)))
+        Assert.Empty(((SymbolRegular)codePoint).GetString());
+        Assert.Empty(((SymbolFilled)codePoint).GetString());
+    }
+
+    private static void AssertGlyph(int codePoint, string glyph)
+    {
+        if (codePoint == 0)
         {
-            if (filledSymbol == SymbolFilled.Empty)
-            {
-                continue;
-            }
-
-            var receivedString = filledSymbol.GetString();
-
-            Assert.NotEqual(string.Empty, receivedString);
+            Assert.Empty(glyph);
+            return;
         }
+
+        Assert.Equal(codePoint, char.ConvertToUtf32(glyph, 0));
+        Assert.Equal(codePoint > 0xFFFF ? 2 : 1, glyph.Length);
     }
 }

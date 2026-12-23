@@ -16,13 +16,13 @@ var workingDirectory =
 
 var regularIcons = new FontSource(
     "SymbolRegular",
-    "Represents a list of regular Fluent System Icons <c>v.{{FLUENT_SYSTEM_ICONS_VERSION}}</c>.\n<para>May be converted to <see langword=\"char\"/> using <c>GetGlyph()</c> or to <see langword=\"string\"/> using <c>GetString()</c></para>",
+    "Represents a list of regular Fluent System Icons <c>v.{{FLUENT_SYSTEM_ICONS_VERSION}}</c>.\n<para>Use <c>GetString()</c> for the glyph. Some symbols require two UTF-16 code units.</para>",
     @"https://raw.githubusercontent.com/microsoft/fluentui-system-icons/main/fonts/FluentSystemIcons-Regular.json",
     "generated\\SymbolRegular.cs"
 );
 var filledIcons = new FontSource(
     "SymbolFilled",
-    "Represents a list of filled Fluent System Icons <c>v.{{FLUENT_SYSTEM_ICONS_VERSION}}</c>.\n<para>May be converted to <see langword=\"char\"/> using <c>GetGlyph()</c> or to <see langword=\"string\"/> using <c>GetString()</c></para>",
+    "Represents a list of filled Fluent System Icons <c>v.{{FLUENT_SYSTEM_ICONS_VERSION}}</c>.\n<para>Use <c>GetString()</c> for the glyph. Some symbols require two UTF-16 code units.</para>",
     @"https://raw.githubusercontent.com/microsoft/fluentui-system-icons/main/fonts/FluentSystemIcons-Filled.json",
     "generated\\SymbolFilled.cs"
 );
@@ -126,8 +126,6 @@ async Task WriteToFile(FontSource singleFont, string fileRootDirectory)
         .AppendLine("    /// Actually, this icon is not empty, but makes it easier to navigate.")
         .AppendLine("    /// </summary>")
         .AppendLine("    Empty = 0x0,")
-        .AppendLine()
-        .AppendLine("    // Automatically generated, may contain bugs.")
         .AppendLine();
 
     foreach (KeyValuePair<string, long> singleIcon in singleFont.Contents)
