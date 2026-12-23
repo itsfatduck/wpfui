@@ -93,21 +93,6 @@ internal sealed class Utilities
         }
     }
 
-    public static void SafeDispose<T>(ref T disposable)
-        where T : IDisposable
-    {
-        // Dispose can safely be called on an object multiple times.
-        IDisposable t = disposable;
-        disposable = default;
-
-        if (t is null)
-        {
-            return;
-        }
-
-        t.Dispose();
-    }
-
     public static void SafeRelease<T>(ref T comObject)
         where T : class
     {
