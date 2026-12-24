@@ -42,7 +42,10 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type controls:ToggleSwitch}">
-                    <Grid Margin="{TemplateBinding Padding}" Background="Transparent">
+                    <Grid
+                        x:Name="PART_AnimatedSwitch"
+                        Margin="{TemplateBinding Padding}"
+                        Background="Transparent">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition x:Name="ToggleColumn" Width="Auto" />
                             <ColumnDefinition x:Name="ContentColumn" Width="*" />
@@ -73,7 +76,8 @@
                                 Opacity="0.0"
                                 RadiusX="10"
                                 RadiusY="10"
-                                StrokeThickness="0" />
+                                Stroke="{DynamicResource ToggleSwitchStrokeOn}"
+                                StrokeThickness="{DynamicResource ToggleSwitchOnStrokeThickness}" />
                             <Rectangle
                                 x:Name="ToggleEllipse"
                                 Width="12"
@@ -143,98 +147,6 @@
                             </MultiTrigger.Conditions>
                             <Setter TargetName="ContentPresenter" Property="Margin" Value="0" />
                         </MultiTrigger>
-
-                        <Trigger Property="IsChecked" Value="True">
-                            <Trigger.EnterActions>
-                                <BeginStoryboard Name="SlideRight">
-                                    <Storyboard>
-                                        <DoubleAnimation
-                                            Storyboard.TargetName="ToggleRectangle"
-                                            Storyboard.TargetProperty="(Rectangle.Opacity)"
-                                            From="1.0"
-                                            To="0.0"
-                                            Duration="00:00:00.167" />
-                                        <DoubleAnimation
-                                            Storyboard.TargetName="ActiveToggleRectangle"
-                                            Storyboard.TargetProperty="(Rectangle.Opacity)"
-                                            From="0.0"
-                                            To="1.0"
-                                            Duration="00:00:00.167" />
-                                        <DoubleAnimation
-                                            Storyboard.TargetName="ToggleEllipse"
-                                            Storyboard.TargetProperty="(Rectangle.Opacity)"
-                                            From="1.0"
-                                            To="0.0"
-                                            Duration="00:00:00.167" />
-                                        <DoubleAnimation
-                                            Storyboard.TargetName="ActiveToggleEllipse"
-                                            Storyboard.TargetProperty="(Rectangle.Opacity)"
-                                            From="0.0"
-                                            To="1.0"
-                                            Duration="00:00:00.167" />
-                                        <DoubleAnimation
-                                            Storyboard.TargetName="ToggleEllipse"
-                                            Storyboard.TargetProperty="(Rectangle.RenderTransform).(TranslateTransform.X)"
-                                            From="-9"
-                                            To="9"
-                                            Duration="00:00:00.167" />
-                                        <DoubleAnimation
-                                            Storyboard.TargetName="ActiveToggleEllipse"
-                                            Storyboard.TargetProperty="(Rectangle.RenderTransform).(TranslateTransform.X)"
-                                            From="-9"
-                                            To="9"
-                                            Duration="00:00:00.167" />
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </Trigger.EnterActions>
-                            <Trigger.ExitActions>
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation
-                                            Storyboard.TargetName="ToggleRectangle"
-                                            Storyboard.TargetProperty="(Rectangle.Opacity)"
-                                            From="0.0"
-                                            To="1.0"
-                                            Duration="00:00:00.167" />
-                                        <DoubleAnimation
-                                            Storyboard.TargetName="ActiveToggleRectangle"
-                                            Storyboard.TargetProperty="(Rectangle.Opacity)"
-                                            From="1.0"
-                                            To="0.0"
-                                            Duration="00:00:00.167" />
-                                        <DoubleAnimation
-                                            Storyboard.TargetName="ToggleEllipse"
-                                            Storyboard.TargetProperty="(Rectangle.Opacity)"
-                                            From="0.0"
-                                            To="1.0"
-                                            Duration="00:00:00.167" />
-                                        <DoubleAnimation
-                                            Storyboard.TargetName="ActiveToggleEllipse"
-                                            Storyboard.TargetProperty="(Rectangle.Opacity)"
-                                            From="1.0"
-                                            To="0.0"
-                                            Duration="00:00:00.167" />
-                                        <DoubleAnimation
-                                            Storyboard.TargetName="ToggleEllipse"
-                                            Storyboard.TargetProperty="(Rectangle.RenderTransform).(TranslateTransform.X)"
-                                            From="9"
-                                            To="-9"
-                                            Duration="00:00:00.167" />
-                                        <DoubleAnimation
-                                            Storyboard.TargetName="ActiveToggleEllipse"
-                                            Storyboard.TargetProperty="(Rectangle.RenderTransform).(TranslateTransform.X)"
-                                            From="9"
-                                            To="-9"
-                                            Duration="00:00:00.167" />
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </Trigger.ExitActions>
-                        </Trigger>
-
-                        <!--  Skip the animation on load  -->
-                        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-                            <SeekStoryboard BeginStoryboardName="SlideRight" Offset="00:00:00.167" />
-                        </EventTrigger>
 
                         <MultiTrigger>
                             <MultiTrigger.Conditions>
@@ -323,7 +235,7 @@
                                 <Condition Property="IsEnabled" Value="True" />
                             </MultiTrigger.Conditions>
                             <Setter Property="Background" Value="{DynamicResource ToggleSwitchFillOnPointerOver}" />
-                            <Setter TargetName="ToggleRectangle" Property="Stroke" Value="{DynamicResource ToggleSwitchStrokeOnPointerOver}" />
+                            <Setter TargetName="ActiveToggleRectangle" Property="Stroke" Value="{DynamicResource ToggleSwitchStrokeOnPointerOver}" />
                             <Setter TargetName="ActiveToggleEllipse" Property="Fill" Value="{DynamicResource ToggleSwitchKnobFillOnPointerOver}" />
                         </MultiTrigger>
 
@@ -335,7 +247,7 @@
                                 <Condition Property="IsEnabled" Value="True" />
                             </MultiTrigger.Conditions>
                             <Setter Property="Background" Value="{DynamicResource ToggleSwitchFillOnPressed}" />
-                            <Setter TargetName="ToggleRectangle" Property="Stroke" Value="{DynamicResource ToggleSwitchStrokeOnPressed}" />
+                            <Setter TargetName="ActiveToggleRectangle" Property="Stroke" Value="{DynamicResource ToggleSwitchStrokeOnPressed}" />
                             <Setter TargetName="ActiveToggleEllipse" Property="Fill" Value="{DynamicResource ToggleSwitchKnobFillOnPressed}" />
                         </MultiTrigger>
 
@@ -355,6 +267,7 @@
                                 <Condition Property="IsEnabled" Value="False" />
                             </MultiTrigger.Conditions>
                             <Setter TargetName="ActiveToggleRectangle" Property="Fill" Value="{DynamicResource ToggleSwitchFillOnDisabled}" />
+                            <Setter TargetName="ActiveToggleRectangle" Property="Stroke" Value="{DynamicResource ToggleSwitchStrokeOnDisabled}" />
                             <Setter TargetName="ActiveToggleEllipse" Property="Fill" Value="{DynamicResource ToggleSwitchKnobFillOnDisabled}" />
                             <Setter Property="Foreground" Value="{DynamicResource ToggleSwitchContentForegroundDisabled}" />
                         </MultiTrigger>

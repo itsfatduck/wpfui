@@ -317,19 +317,11 @@
                                     <SolidColorBrush Color="{DynamicResource ControlStrongFillColorDark}" />
                                 </Setter.Value>
                             </Setter>
-                            <Setter Property="MouseOverBackground">
-                                <Setter.Value>
-                                    <SolidColorBrush Color="#62000000" />
-                                </Setter.Value>
-                            </Setter>
-                            <Setter Property="PressedBackground">
-                                <Setter.Value>
-                                    <SolidColorBrush Color="#52000000" />
-                                </Setter.Value>
-                            </Setter>
+                            <Setter Property="MouseOverBackground" Value="#A6000000" />
+                            <Setter Property="PressedBackground" Value="#99000000" />
                             <Setter Property="PressedBorderBrush" Value="Transparent" />
                             <Setter Property="Foreground" Value="{DynamicResource TextFillColorLightPrimaryBrush}" />
-                            <Setter Property="PressedForeground" Value="{DynamicResource TextFillColorLightSecondaryBrush}" />
+                            <Setter Property="PressedForeground" Value="{DynamicResource TextFillColorLightPrimaryBrush}" />
                             <Setter Property="BorderBrush" Value="{DynamicResource AccentControlElevationBorderBrush}" />
                             <Setter Property="MouseOverBorderBrush" Value="{DynamicResource AccentControlElevationBorderBrush}" />
                         </Trigger>
@@ -369,10 +361,11 @@
                             </Setter>
                             <Setter Property="PressedBackground">
                                 <Setter.Value>
-                                    <SolidColorBrush Opacity="0.7" Color="{DynamicResource PaletteLightBlueColor}" />
+                                    <SolidColorBrush Opacity="0.8" Color="{DynamicResource PaletteLightBlueColor}" />
                                 </Setter.Value>
                             </Setter>
-                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorLightPrimaryBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDarkPrimaryBrush}" />
+                            <Setter Property="PressedForeground" Value="{DynamicResource TextFillColorDarkPrimaryBrush}" />
                             <Setter Property="PressedBorderBrush" Value="Transparent" />
                             <Setter Property="BorderBrush" Value="{DynamicResource AccentControlElevationBorderBrush}" />
                             <Setter Property="MouseOverBorderBrush" Value="{DynamicResource AccentControlElevationBorderBrush}" />
@@ -387,14 +380,16 @@
                             </Setter>
                             <Setter Property="MouseOverBackground">
                                 <Setter.Value>
-                                    <SolidColorBrush Opacity="0.9" Color="{DynamicResource PaletteRedColor}" />
+                                    <SolidColorBrush Opacity="0.96" Color="{DynamicResource PaletteRedColor}" />
                                 </Setter.Value>
                             </Setter>
                             <Setter Property="PressedBackground">
                                 <Setter.Value>
-                                    <SolidColorBrush Opacity="0.7" Color="{DynamicResource PaletteRedColor}" />
+                                    <SolidColorBrush Opacity="0.92" Color="{DynamicResource PaletteRedColor}" />
                                 </Setter.Value>
                             </Setter>
+                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDarkPrimaryBrush}" />
+                            <Setter Property="PressedForeground" Value="{DynamicResource TextFillColorDarkPrimaryBrush}" />
                             <Setter Property="PressedBorderBrush" Value="Transparent" />
                             <Setter Property="BorderBrush" Value="{DynamicResource AccentControlElevationBorderBrush}" />
                             <Setter Property="MouseOverBorderBrush" Value="{DynamicResource AccentControlElevationBorderBrush}" />
@@ -414,9 +409,11 @@
                             </Setter>
                             <Setter Property="PressedBackground">
                                 <Setter.Value>
-                                    <SolidColorBrush Opacity="0.7" Color="{DynamicResource PaletteGreenColor}" />
+                                    <SolidColorBrush Opacity="0.8" Color="{DynamicResource PaletteGreenColor}" />
                                 </Setter.Value>
                             </Setter>
+                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDarkPrimaryBrush}" />
+                            <Setter Property="PressedForeground" Value="{DynamicResource TextFillColorDarkPrimaryBrush}" />
                             <Setter Property="PressedBorderBrush" Value="Transparent" />
                             <Setter Property="BorderBrush" Value="{DynamicResource AccentControlElevationBorderBrush}" />
                             <Setter Property="MouseOverBorderBrush" Value="{DynamicResource AccentControlElevationBorderBrush}" />
@@ -436,9 +433,11 @@
                             </Setter>
                             <Setter Property="PressedBackground">
                                 <Setter.Value>
-                                    <SolidColorBrush Opacity="0.7" Color="{DynamicResource PaletteOrangeColor}" />
+                                    <SolidColorBrush Opacity="0.8" Color="{DynamicResource PaletteOrangeColor}" />
                                 </Setter.Value>
                             </Setter>
+                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDarkPrimaryBrush}" />
+                            <Setter Property="PressedForeground" Value="{DynamicResource TextFillColorDarkPrimaryBrush}" />
                             <Setter Property="PressedBorderBrush" Value="Transparent" />
                             <Setter Property="BorderBrush" Value="{DynamicResource AccentControlElevationBorderBrush}" />
                             <Setter Property="MouseOverBorderBrush" Value="{DynamicResource AccentControlElevationBorderBrush}" />

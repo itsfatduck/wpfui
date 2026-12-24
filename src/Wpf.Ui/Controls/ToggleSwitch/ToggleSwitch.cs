@@ -4,14 +4,38 @@
 // All Rights Reserved.
 
 using System.Windows;
+using System.Windows.Media.Animation;
+using System.Windows.Shapes;
 
 namespace Wpf.Ui.Controls;
 
 /// <summary>
-/// Use <see cref="ToggleSwitch"/> to present users with two mutally exclusive options (like on/off).
+/// Use <see cref="ToggleSwitch"/> to present users with two mutually exclusive options (like on/off).
 /// </summary>
 public class ToggleSwitch : System.Windows.Controls.Primitives.ToggleButton
 {
+    static ToggleSwitch()
+    {
+        IsCheckedProperty.OverrideMetadata(
+            typeof(ToggleSwitch),
+            new FrameworkPropertyMetadata(OnIsCheckedChanged)
+        );
+        Motion.IsEnabledProperty.OverrideMetadata(
+            typeof(ToggleSwitch),
+            new FrameworkPropertyMetadata(OnIsEnabledChanged)
+        );
+        IsEnabledProperty.OverrideMetadata(
+            typeof(ToggleSwitch),
+            new FrameworkPropertyMetadata(OnIsEnabledChanged)
+        );
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="ToggleSwitch"/> class.</summary>
+    public ToggleSwitch()
+    {
+        Unloaded += OnUnloaded;
+    }
+
     /// <summary>Identifies the <see cref="OffContent"/> dependency property.</summary>
     public static readonly DependencyProperty OffContentProperty = DependencyProperty.Register(
         nameof(OffContent),
@@ -68,5 +92,100 @@ public class ToggleSwitch : System.Windows.Controls.Primitives.ToggleButton
     {
         get => (ElementPlacement)GetValue(LabelPositionProperty);
         set => SetValue(LabelPositionProperty, value);
+    }
+
+    /// <inheritdoc />
+    public override void OnApplyTemplate()
+    {
+        base.OnApplyTemplate();
+        UpdateTrack(false);
+    }
+
+    private static void OnIsCheckedChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
+    {
+        var toggle = (ToggleSwitch)sender;
+        toggle.UpdateTrack(
+            toggle.IsLoaded && toggle.IsVisible && toggle.IsEnabled && Motion.GetIsEnabled(toggle)
+        );
+    }
+
+    private static void OnIsEnabledChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
+    {
+        if (args.NewValue is false)
+        {
+            ((ToggleSwitch)sender).UpdateTrack(false);
+        }
+    }
+
+    private static void OnUnloaded(object sender, RoutedEventArgs args) =>
+        ((ToggleSwitch)sender).UpdateTrack(false);
+
+    private void UpdateTrack(bool animate)
+    {
+        if (GetTemplateChild("PART_AnimatedSwitch") is not System.Windows.Controls.Grid)
+        {
+            return;
+        }
+
+        bool on = IsChecked is true;
+        UpdateLayer("ToggleRectangle", !on);
+        UpdateLayer("ActiveToggleRectangle", on);
+        UpdateLayer("ToggleEllipse", !on);
+        UpdateLayer("ActiveToggleEllipse", on);
+
+        void UpdateLayer(string name, bool visible)
+        {
+            if (GetTemplateChild(name) is not Rectangle layer)
+            {
+                return;
+            }
+
+            double opacity = visible ? 1 : 0;
+            Slide(layer, OpacityProperty, layer.Opacity, opacity);
+
+            if (layer.RenderTransform is not TranslateTransform position)
+            {
+                return;
+            }
+
+            double target = on ? 9 : -9;
+            if (position.X == target && !position.HasAnimatedProperties)
+            {
+                return;
+            }
+
+            if (position.IsFrozen)
+            {
+                layer.RenderTransform = position = position.Clone();
+            }
+
+            Slide(position, TranslateTransform.XProperty, position.X, target);
+        }
+
+        void Slide<T>(T layer, DependencyProperty property, double from, double to)
+            where T : DependencyObject, IAnimatable
+        {
+            if (animate && from != to)
+            {
+                var slide = new DoubleAnimation(from, to, TimeSpan.FromMilliseconds(167))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                };
+                slide.Freeze();
+                layer.BeginAnimation(property, slide);
+                return;
+            }
+
+            if (layer.HasAnimatedProperties)
+            {
+                layer.BeginAnimation(property, null);
+            }
+            else if (from == to)
+            {
+                return;
+            }
+
+            layer.SetValue(property, to);
+        }
     }
 }

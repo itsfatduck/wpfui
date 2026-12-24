@@ -4,6 +4,7 @@
 // All Rights Reserved.
 
 using System.IO.Packaging;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Wpf.Ui.Markup;
 
@@ -14,6 +15,22 @@ internal static class ControlTestWindow
     public static Task RunAsync(Func<Window, Task> test) => RunAsync(test, activate: false);
 
     public static Task RunWithFocusAsync(Func<Window, Task> test) => RunAsync(test, activate: true);
+
+    public static async Task NextFrameAsync()
+    {
+        var frame = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Render(object? sender, EventArgs args) => frame.TrySetResult();
+
+        CompositionTarget.Rendering += Render;
+        try
+        {
+            await frame.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        }
+        finally
+        {
+            CompositionTarget.Rendering -= Render;
+        }
+    }
 
     private static Task RunAsync(Func<Window, Task> test, bool activate)
     {

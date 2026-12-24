@@ -16,13 +16,6 @@
     xmlns:system="clr-namespace:System;assembly=mscorlib"
     xmlns:animations="clr-namespace:Wpf.Ui.Animations">
 
-    <!--
-        I don't see that CheckBox had combined states. Without it,
-        we cannot support both Themes and Intermediate states at the same time.
-        At the moment I think the themes are more important than IsThirdState.
-        Have to figure it out or make a new CheckBox control.
-    -->
-
     <converters:FallbackBrushConverter x:Key="FallbackBrushConverter" />
 
     <Color x:Key="FallbackColor">#FFFF0000</Color>
@@ -131,7 +124,13 @@
                             <Setter TargetName="ControlIcon" Property="Visibility" Value="Visible" />
                             <Setter TargetName="ControlBorderIconPresenter" Property="Background" Value="{DynamicResource CheckBoxCheckBackgroundFillChecked}" />
                             <Setter TargetName="StrokeBorder" Property="BorderBrush" Value="{DynamicResource CheckBoxCheckBorderBrush}" />
-                            <Trigger.EnterActions>
+                        </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsChecked" Value="True" />
+                                <Condition Property="controls:Motion.IsEnabled" Value="True" />
+                            </MultiTrigger.Conditions>
+                            <MultiTrigger.EnterActions>
                                 <BeginStoryboard Name="SlideIn">
                                     <Storyboard>
                                         <DoubleAnimation
@@ -139,25 +138,32 @@
                                             Storyboard.TargetProperty="(animations:AnimationProperties.AnimationTagValue)"
                                             From="0"
                                             To="1"
-                                            Duration="{StaticResource CheckBoxAnimationDuration}">
+                                            Duration="{StaticResource CheckBoxAnimationDuration}"
+                                            FillBehavior="Stop">
                                             <DoubleAnimation.EasingFunction>
                                                 <CubicEase EasingMode="EaseOut" />
                                             </DoubleAnimation.EasingFunction>
                                         </DoubleAnimation>
                                     </Storyboard>
                                 </BeginStoryboard>
-                            </Trigger.EnterActions>
-                            <Trigger.ExitActions>
+                            </MultiTrigger.EnterActions>
+                            <MultiTrigger.ExitActions>
                                 <RemoveStoryboard BeginStoryboardName="SlideIn" />
-                            </Trigger.ExitActions>
+                            </MultiTrigger.ExitActions>
+                        </MultiTrigger>
+                        <Trigger Property="controls:Motion.IsEnabled" Value="True">
+                            <Trigger.EnterActions>
+                                <RemoveStoryboard BeginStoryboardName="SlideIn" />
+                            </Trigger.EnterActions>
                         </Trigger>
-                        <!--  Skip the animation when it becomes visible  -->
+                        <EventTrigger RoutedEvent="FrameworkElement.Unloaded">
+                            <RemoveStoryboard BeginStoryboardName="SlideIn" />
+                        </EventTrigger>
                         <Trigger Property="Visibility" Value="Visible">
                             <Trigger.EnterActions>
                                 <SeekStoryboard BeginStoryboardName="SlideIn" Offset="{StaticResource CheckBoxAnimationOffset}" />
                             </Trigger.EnterActions>
                         </Trigger>
-                        <!--  Skip the animation on load  -->
                         <EventTrigger RoutedEvent="FrameworkElement.Loaded">
                             <SeekStoryboard BeginStoryboardName="SlideIn" Offset="{StaticResource CheckBoxAnimationOffset}" />
                         </EventTrigger>

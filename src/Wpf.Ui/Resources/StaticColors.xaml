@@ -40,7 +40,7 @@
     <Color x:Key="ControlStrongFillColorLight">#B3FFFFFF</Color>
     <SolidColorBrush x:Key="ControlStrongFillColorLightBrush" Color="{StaticResource ControlStrongFillColorLight}" />
 
-    <Color x:Key="ControlStrongFillColorDark">#72000000</Color>
+    <Color x:Key="ControlStrongFillColorDark">#B3000000</Color>
     <SolidColorBrush x:Key="ControlStrongFillColorDarkBrush" Color="{StaticResource ControlStrongFillColorDark}" />
 
 </ResourceDictionary>
