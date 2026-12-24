@@ -42,7 +42,11 @@ public static class Motion
             target.ApplyAnimationClock(property, clock);
         }
 
-        // Seek after attaching so the first render uses the start value even between WPF ticks.
-        clock.Controller?.SeekAlignedToLastTick(TimeSpan.Zero, TimeSeekOrigin.BeginTime);
+        if (clock.Controller is { } controller)
+        {
+            // Show the start value immediately, then start timing at the next tick to exclude idle time.
+            controller.SeekAlignedToLastTick(TimeSpan.Zero, TimeSeekOrigin.BeginTime);
+            controller.Begin();
+        }
     }
 }
