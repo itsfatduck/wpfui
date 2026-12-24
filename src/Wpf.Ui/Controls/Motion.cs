@@ -3,6 +3,8 @@
 // Copyright (C) Leszek Pomianowski and WPF UI Contributors.
 // All Rights Reserved.
 
+using System.Windows.Media.Animation;
+
 namespace Wpf.Ui.Controls;
 
 /// <summary>Controls optional transitions for this element and its descendants.</summary>
@@ -26,4 +28,21 @@ public static class Motion
     /// <summary>Sets the motion preference for this element and its descendants.</summary>
     public static void SetIsEnabled(DependencyObject element, bool value) =>
         element.SetValue(IsEnabledProperty, value);
+
+    internal static void Animate(
+        IAnimatable target,
+        DoubleAnimationBase animation,
+        params ReadOnlySpan<DependencyProperty> properties
+    )
+    {
+        animation.SetCurrentValue(Timeline.FillBehaviorProperty, FillBehavior.Stop);
+        AnimationClock clock = animation.CreateClock();
+        foreach (DependencyProperty property in properties)
+        {
+            target.ApplyAnimationClock(property, clock);
+        }
+
+        // Seek after attaching so the first render uses the start value even between WPF ticks.
+        clock.Controller?.SeekAlignedToLastTick(TimeSpan.Zero, TimeSeekOrigin.BeginTime);
+    }
 }

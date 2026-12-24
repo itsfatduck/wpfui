@@ -5,7 +5,9 @@
 
 using System.Reflection;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Wpf.Ui.Controls;
 
@@ -472,6 +474,112 @@ public class ContentDialogTests
             Assert.True(task.IsCompletedSuccessfully);
             Assert.Equal(ContentDialogResult.None, await task);
             Assert.True(sibling.IsEnabled);
+        });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task ButtonCommand_IgnoresReentryAndLateClicksButAllowsRetry(bool legacy) =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            FrameworkElement host = CreateHost(legacy);
+            window.Content = host;
+            ContentDialog dialog = CreateDialog(host);
+            int clicks = 0;
+            int attempts = 0;
+            dialog.ButtonClicked += (_, _) =>
+            {
+                if (++clicks == 1)
+                {
+                    dialog.TemplateButtonCommand.Execute(ContentDialogButton.Secondary);
+                }
+            };
+            dialog.Closing += (_, e) =>
+            {
+                e.Cancel = ++attempts == 1;
+                if (attempts == 2)
+                {
+                    dialog.TemplateButtonCommand.Execute(ContentDialogButton.Close);
+                }
+            };
+
+            Task<ContentDialogResult> showing = dialog.ShowAsync(TestContext.Current.CancellationToken);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            dialog.TemplateButtonCommand.Execute(ContentDialogButton.Primary);
+            Assert.Equal(1, clicks);
+            Assert.Equal(1, attempts);
+            Assert.False(showing.IsCompleted);
+            dialog.TemplateButtonCommand.Execute(ContentDialogButton.Primary);
+            dialog.TemplateButtonCommand.Execute(ContentDialogButton.Close);
+            Assert.Equal(ContentDialogResult.Primary, await showing);
+            dialog.TemplateButtonCommand.Execute(ContentDialogButton.Close);
+            Assert.Equal(2, clicks);
+            Assert.Equal(2, attempts);
+        });
+
+    [Fact]
+    public Task OpenMotion_RespectsAnExistingTemplateTransform() =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            var host = new ContentDialogHost();
+            window.Content = host;
+            var dialog = new ContentDialog(host)
+            {
+                Style = (Style)window.FindResource(typeof(ContentDialog)),
+            };
+            dialog.ApplyTemplate();
+            var surface = (Border)dialog.Template.FindName("DialogSurface", dialog);
+            var transform = new ScaleTransform(1.1, 1.1);
+            surface.SetBinding(UIElement.RenderTransformProperty, new Binding { Source = transform });
+
+            Task<ContentDialogResult> showing = dialog.ShowAsync(TestContext.Current.CancellationToken);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Same(transform, surface.RenderTransform);
+            Motion.SetIsEnabled(window, false);
+            dialog.Hide();
+            await showing;
+            Assert.True(BindingOperations.IsDataBound(surface, UIElement.RenderTransformProperty));
+        });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task OpenMotion_IsInterruptibleAndLeavesTheCallerTransformAlone(bool legacy) =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            FrameworkElement host = CreateHost(legacy);
+            window.Content = host;
+            ContentDialog dialog = CreateDialog(host);
+            dialog.Title = "Open";
+            dialog.CloseButtonText = "Close";
+            var transform = new TranslateTransform(1, 2);
+            dialog.RenderTransform = transform;
+            double? initialScale = null;
+            double? initialOpacity = null;
+            dialog.Opened += (_, _) =>
+            {
+                var root = (Grid)dialog.Template.FindName("DialogRootGrid", dialog);
+                var card = (Border)root.Children[0];
+                initialScale = card.RenderTransform.Value.M11;
+                initialOpacity = card.Opacity;
+            };
+            Task<ContentDialogResult> showing = dialog.ShowAsync(TestContext.Current.CancellationToken);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal(1.05, initialScale);
+            Assert.Equal(0d, initialOpacity);
+            var root = (Grid)dialog.Template.FindName("DialogRootGrid", dialog);
+            var surface = (Border)root.Children[0];
+            Assert.True(surface.RenderTransform.HasAnimatedProperties);
+            Motion.SetIsEnabled(window, false);
+            await ControlTestWindow.NextFrameAsync();
+            Assert.Equal(Matrix.Identity, surface.RenderTransform.Value);
+            Assert.Equal(1, surface.Opacity);
+            Assert.Same(transform, dialog.RenderTransform);
+            Motion.SetIsEnabled(window, true);
+            await ControlTestWindow.NextFrameAsync();
+            Assert.False(surface.RenderTransform.HasAnimatedProperties);
+            dialog.Hide();
+            Assert.Equal(ContentDialogResult.None, await showing);
         });
 
     private static FrameworkElement CreateHost(bool legacy)

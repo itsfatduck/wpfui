@@ -5,6 +5,7 @@
 
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using System.Windows.Media.Animation;
 using Wpf.Ui.AutomationPeers;
 using Wpf.Ui.Input;
 
@@ -495,6 +496,20 @@ public partial class ContentDialog : ContentControl
     /// <summary>Gets a value indicating whether the dialog is shown in the legacy <see cref="ContentPresenter"/> host.</summary>
     public bool IsLegacyHost => (bool)GetValue(IsLegacyHostProperty);
 
+    static ContentDialog()
+    {
+        Motion.IsEnabledProperty.OverrideMetadata(
+            typeof(ContentDialog),
+            new FrameworkPropertyMetadata(true, static (d, e) =>
+            {
+                if (e.NewValue is false)
+                {
+                    ((ContentDialog)d).UpdateOpening(false);
+                }
+            })
+        );
+    }
+
     /// <summary>
     /// Initializes a new instance of the <see cref="ContentDialog"/> class.
     /// </summary>
@@ -609,6 +624,7 @@ public partial class ContentDialog : ContentControl
     private ContentPresenter? _dialogHost;
     private ContentDialogHost? _dialogHostEx;
     private bool _isClosing;
+    private bool _isInvokingButton;
 
     /// <summary>
     /// Gets or sets <see cref="DialogHost"/> inside of which the dialogue will be placed.
@@ -850,12 +866,20 @@ public partial class ContentDialog : ContentControl
     /// <param name="button">The button that was clicked.</param>
     protected virtual void OnButtonClick(ContentDialogButton button)
     {
-        var buttonClickEventArgs = new ContentDialogButtonClickEventArgs(ButtonClickedEvent, this)
+        if (_isClosing || _isInvokingButton || Tcs is not { Task.IsCompleted: false })
         {
-            Button = button,
-        };
+            return;
+        }
 
-        RaiseEvent(buttonClickEventArgs);
+        _isInvokingButton = true;
+        try
+        {
+            RaiseEvent(new ContentDialogButtonClickEventArgs(ButtonClickedEvent, this) { Button = button });
+        }
+        finally
+        {
+            _isInvokingButton = false;
+        }
 
         ContentDialogResult result = button switch
         {
@@ -896,8 +920,42 @@ public partial class ContentDialog : ContentControl
         return new ContentDialogAutomationPeer(this);
     }
 
+    private void UpdateOpening(bool animate)
+    {
+        if (
+            GetTemplateChild("DialogSurface") is not Border surface
+            || GetTemplateChild("DialogScale") is not ScaleTransform { IsFrozen: false } scale
+            || surface.RenderTransform != scale
+        )
+        {
+            return;
+        }
+
+        if (!animate)
+        {
+            surface.ApplyAnimationClock(OpacityProperty, null);
+            scale.ApplyAnimationClock(ScaleTransform.ScaleXProperty, null);
+            scale.ApplyAnimationClock(ScaleTransform.ScaleYProperty, null);
+            return;
+        }
+
+        var zoom = new DoubleAnimationUsingKeyFrames();
+        zoom.KeyFrames.Add(new LinearDoubleKeyFrame(1.05, TimeSpan.Zero));
+        zoom.KeyFrames.Add(
+            new SplineDoubleKeyFrame(1, TimeSpan.FromMilliseconds(250), new KeySpline(0, 0, 0, 1))
+        );
+        Motion.Animate(scale, zoom, ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty);
+        var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(83));
+        Motion.Animate(surface, fade, OpacityProperty);
+    }
+
     private void OnLoadedInternal()
     {
+        if (Motion.GetIsEnabled(this))
+        {
+            UpdateOpening(true);
+        }
+
         if (!IsFocusInsideDialog())
         {
             SetInitialFocus();
@@ -914,6 +972,7 @@ public partial class ContentDialog : ContentControl
 
     private void OnUnloadedInternal()
     {
+        UpdateOpening(false);
         if (!ReferenceEquals(_dialogHostEx?.Content, this) && !ReferenceEquals(_dialogHost?.Content, this))
         {
             _ = Tcs?.TrySetResult(ContentDialogResult.None);
