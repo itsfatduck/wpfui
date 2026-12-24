@@ -59,19 +59,14 @@ public static class WindowBackdrop
             return ApplyBackdrop(windowHandle, backdropType);
         }
 
-        window.Loaded += (sender, _1) =>
-        {
-            IntPtr windowHandle = new WindowInteropHelper(sender as Window)?.Handle ?? IntPtr.Zero;
-
-            if (windowHandle == IntPtr.Zero)
-            {
-                return;
-            }
-
-            _ = ApplyBackdrop(windowHandle, backdropType);
-        };
-
+        window.Loaded += OnLoaded;
         return true;
+
+        void OnLoaded(object sender, RoutedEventArgs args)
+        {
+            window.Loaded -= OnLoaded;
+            _ = ApplyBackdrop(new WindowInteropHelper(window).Handle, backdropType);
+        }
     }
 
     /// <summary>
@@ -146,6 +141,12 @@ public static class WindowBackdrop
 
         IntPtr windowHandle = new WindowInteropHelper(window).Handle;
 
+        if (windowHandle == IntPtr.Zero)
+        {
+            RestoreWindowBackground(window);
+            return false;
+        }
+
         return RemoveBackdrop(windowHandle);
     }
 
@@ -161,11 +162,6 @@ public static class WindowBackdrop
         }
 
         _ = RestoreContentBackground(hWnd);
-
-        if (hWnd == IntPtr.Zero)
-        {
-            return false;
-        }
 
         if (!PInvoke.IsWindow(new HWND(hWnd)))
         {
@@ -316,18 +312,17 @@ public static class WindowBackdrop
 
         if (windowSource?.RootVisual is Window window)
         {
-            var backgroundBrush = window.Resources["ApplicationBackgroundBrush"];
-
-            // Manual fallback
-            if (backgroundBrush is not SolidColorBrush)
-            {
-                backgroundBrush = GetFallbackBackgroundBrush();
-            }
-
-            window.Background = (SolidColorBrush)backgroundBrush;
+            RestoreWindowBackground(window);
         }
 
         return true;
+    }
+
+    private static void RestoreWindowBackground(Window window)
+    {
+        Brush background =
+            window.TryFindResource("ApplicationBackgroundBrush") as Brush ?? GetFallbackBackgroundBrush();
+        window.SetCurrentValue(System.Windows.Controls.Control.BackgroundProperty, background);
     }
 
     private static SolidColorBrush GetFallbackBackgroundBrush()

@@ -25,25 +25,14 @@ public static class WindowBackgroundManager
     /// <summary>
     /// Tries to apply dark theme to <see cref="Window"/>.
     /// </summary>
-    public static void ApplyDarkThemeToWindow(Window? window)
-    {
-        if (window is null)
-        {
-            return;
-        }
-
-        if (window.IsLoaded)
-        {
-            _ = UnsafeNativeMethods.ApplyWindowDarkMode(window);
-        }
-
-        window.Loaded += (sender, _) => UnsafeNativeMethods.ApplyWindowDarkMode(sender as Window);
-    }
+    public static void ApplyDarkThemeToWindow(Window? window) => SetDarkMode(window, true);
 
     /// <summary>
-    /// Tries to remove dark theme from <see cref="Window"/>.
+    /// Removes the dark theme from a window.
     /// </summary>
-    public static void RemoveDarkThemeFromWindow(Window? window)
+    public static void RemoveDarkThemeFromWindow(Window? window) => SetDarkMode(window, false);
+
+    private static void SetDarkMode(Window? window, bool enabled)
     {
         if (window is null)
         {
@@ -52,10 +41,29 @@ public static class WindowBackgroundManager
 
         if (window.IsLoaded)
         {
-            _ = UnsafeNativeMethods.RemoveWindowDarkMode(window);
+            _ = enabled
+                ? UnsafeNativeMethods.ApplyWindowDarkMode(window)
+                : UnsafeNativeMethods.RemoveWindowDarkMode(window);
+            return;
         }
 
-        window.Loaded += (sender, _) => UnsafeNativeMethods.RemoveWindowDarkMode(sender as Window);
+        window.Loaded -= OnDarkLoaded;
+        window.Loaded -= OnLightLoaded;
+        window.Loaded += enabled ? OnDarkLoaded : OnLightLoaded;
+    }
+
+    private static void OnDarkLoaded(object sender, RoutedEventArgs args)
+    {
+        var window = (Window)sender;
+        window.Loaded -= OnDarkLoaded;
+        _ = UnsafeNativeMethods.ApplyWindowDarkMode(window);
+    }
+
+    private static void OnLightLoaded(object sender, RoutedEventArgs args)
+    {
+        var window = (Window)sender;
+        window.Loaded -= OnLightLoaded;
+        _ = UnsafeNativeMethods.RemoveWindowDarkMode(window);
     }
 
     [Obsolete("Use UpdateBackground(Window, ApplicationTheme, WindowBackdropType) instead.")]
@@ -83,52 +91,30 @@ public static class WindowBackgroundManager
             return;
         }
 
-        _ = WindowBackdrop.RemoveBackdrop(window);
-
         if (applicationTheme == ApplicationTheme.HighContrast)
         {
             backdrop = WindowBackdropType.None;
         }
 
-        // This was required to update the background when moving from a HC theme to light/dark theme. However, this breaks theme proper light/dark theme changing on Windows 10.
-        // But window backdrop effects are not applied when it has an opaque (or any) background on W11 (so removing this breaks backdrop effects when switching themes), however, for legacy MICA it may not be required
-        // using existing variable, though the OS build which (officially) supports setting DWM_SYSTEMBACKDROP_TYPE attribute is build 22621
-        // source: https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ne-dwmapi-dwm_systembackdrop_type
-        if (Win32.Utilities.IsOSWindows11Insider1OrNewer && backdrop is not WindowBackdropType.None)
+        ApplyToWindow(window);
+        foreach (Window owned in window.OwnedWindows)
         {
-            _ = WindowBackdrop.RemoveBackground(window);
+            ApplyToWindow(owned);
         }
 
-        _ = WindowBackdrop.ApplyBackdrop(window, backdrop);
-
-        if (applicationTheme is ApplicationTheme.Dark)
+        void ApplyToWindow(Window target)
         {
-            ApplyDarkThemeToWindow(window);
-        }
-        else
-        {
-            RemoveDarkThemeFromWindow(window);
-        }
+            _ = WindowBackdrop.RemoveBackdrop(target);
 
-        _ = WindowBackdrop.RemoveTitlebarBackground(window);
-
-        foreach (object? subWindow in window.OwnedWindows)
-        {
-            if (subWindow is Window windowSubWindow)
+            // DWM needs a transparent client area for system backdrops. Older Windows uses the theme brush.
+            if (Win32.Utilities.IsOSWindows11Insider1OrNewer && backdrop != WindowBackdropType.None)
             {
-                _ = WindowBackdrop.ApplyBackdrop(windowSubWindow, backdrop);
-
-                if (applicationTheme is ApplicationTheme.Dark)
-                {
-                    ApplyDarkThemeToWindow(windowSubWindow);
-                }
-                else
-                {
-                    RemoveDarkThemeFromWindow(windowSubWindow);
-                }
-
-                _ = WindowBackdrop.RemoveTitlebarBackground(window);
+                _ = WindowBackdrop.RemoveBackground(target);
             }
+
+            _ = WindowBackdrop.ApplyBackdrop(target, backdrop);
+            SetDarkMode(target, applicationTheme == ApplicationTheme.Dark);
+            _ = WindowBackdrop.RemoveTitlebarBackground(target);
         }
     }
 }

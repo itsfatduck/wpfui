@@ -4,6 +4,7 @@
 // All Rights Reserved.
 
 using System.Diagnostics;
+using System.Reflection;
 
 namespace Wpf.Ui.Markup;
 
@@ -22,11 +23,7 @@ namespace Wpf.Ui.Markup;
 /// </example>
 public static class Design
 {
-    private static readonly string[] DesignProcesses = ["devenv", "dotnet", "RiderWpfPreviewerLauncher64"];
-
-    private static bool? _inDesignMode;
-
-    private static bool InDesignMode => _inDesignMode ??= DetectDesignMode();
+    private static readonly bool IsDesignerHost = DetectDesignerHost();
 
     public static readonly DependencyProperty BackgroundProperty = DependencyProperty.RegisterAttached(
         "Background",
@@ -76,35 +73,35 @@ public static class Design
     public static void SetForeground(DependencyObject dependencyObject, System.Windows.Media.Brush? value) =>
         dependencyObject.SetValue(ForegroundProperty, value);
 
-    private static bool DetectDesignMode()
+    private static bool DetectDesignerHost()
     {
-        if (DesignerProperties.IsInDesignModeProperty.GetMetadata(typeof(FrameworkElement)).DefaultValue is true)
-        {
-            return true;
-        }
-
         using Process process = Process.GetCurrentProcess();
-        string name = process.ProcessName;
-        return DesignProcesses.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal));
+        string? host = process.ProcessName;
+        if (string.Equals(host, "dotnet", StringComparison.OrdinalIgnoreCase))
+        {
+            host = Assembly.GetEntryAssembly()?.GetName().Name;
+        }
+
+        return host is "devenv" or "RiderWpfPreviewerLauncher64";
     }
 
-    private static void OnBackgroundChanged(DependencyObject? d, DependencyPropertyChangedEventArgs e)
+    private static void OnBackgroundChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        if (!InDesignMode)
+        if (!IsDesignerHost && !DesignerProperties.GetIsInDesignMode(d))
         {
             return;
         }
 
-        d?.GetType()?.GetProperty("Background")?.SetValue(d, e.NewValue, null);
+        d.GetType().GetProperty("Background")?.SetValue(d, e.NewValue, null);
     }
 
-    private static void OnForegroundChanged(DependencyObject? d, DependencyPropertyChangedEventArgs e)
+    private static void OnForegroundChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        if (!InDesignMode)
+        if (!IsDesignerHost && !DesignerProperties.GetIsInDesignMode(d))
         {
             return;
         }
 
-        d?.GetType()?.GetProperty("Foreground")?.SetValue(d, e.NewValue, null);
+        d.GetType().GetProperty("Foreground")?.SetValue(d, e.NewValue, null);
     }
 }
