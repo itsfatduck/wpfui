@@ -3,6 +3,7 @@
 // Copyright (C) Leszek Pomianowski and WPF UI Contributors.
 // All Rights Reserved.
 
+using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -132,6 +133,28 @@ public class ExpanderTests
                 Assert.Equal(expander.IsExpanded ? 180 : 0, rotation.Angle);
                 Assert.False(rotation.HasAnimatedProperties);
             }
+        });
+
+    [Fact]
+    public Task CardExpander_HeaderToggleTracksTheAutomationName() =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            var expander = new CardExpander
+            {
+                Header = new Grid { Children = { new TextBlock { Text = "Tasks" } } },
+            };
+            AutomationProperties.SetName(expander, "Startup tasks");
+            window.Content = expander;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+            var toggle = (ToggleButton)expander.Template.FindName("HeaderSite", expander);
+            AutomationPeer peer = UIElementAutomationPeer.CreatePeerForElement(toggle);
+            Assert.Equal("Startup tasks", peer.GetName());
+
+            expander.IsExpanded = true;
+            AutomationProperties.SetName(expander, "Scheduled tasks");
+            Assert.True(toggle.IsChecked);
+            Assert.Equal("Scheduled tasks", peer.GetName());
         });
 
     [Fact]

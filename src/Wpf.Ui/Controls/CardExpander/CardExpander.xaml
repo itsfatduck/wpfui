@@ -155,6 +155,7 @@
                                 VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                 HorizontalContentAlignment="Stretch"
                                 VerticalContentAlignment="Center"
+                                AutomationProperties.Name="{TemplateBinding AutomationProperties.Name}"
                                 FontSize="{TemplateBinding FontSize}"
                                 Foreground="{TemplateBinding Foreground}"
                                 IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
