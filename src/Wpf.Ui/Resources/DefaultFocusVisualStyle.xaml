@@ -32,6 +32,10 @@
         </Setter>
     </Style>
 
+    <Style x:Key="NavigationViewFocusVisualStyle" BasedOn="{StaticResource DefaultControlFocusVisualStyle}">
+        <Setter Property="Control.Margin" Value="6" />
+    </Style>
+
     <Style x:Key="{x:Static SystemParameters.FocusVisualStyleKey}" BasedOn="{StaticResource DefaultControlFocusVisualStyle}" />
 
 </ResourceDictionary>

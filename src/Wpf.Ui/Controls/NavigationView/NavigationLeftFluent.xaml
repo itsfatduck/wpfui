@@ -13,13 +13,13 @@
             Height="{StaticResource PaneFluentButtonHeight}"
             Padding="4"
             HorizontalAlignment="Stretch"
-            Background="Transparent"
+            Background="{TemplateBinding Background}"
             BorderBrush="{TemplateBinding BorderBrush}"
             BorderThickness="1"
             CornerRadius="4">
             <Grid>
                 <Rectangle
-                    x:Name="ActiveRectangle"
+                    x:Name="PART_SelectionIndicator"
                     Width="3"
                     Height="24"
                     Margin="-4,0,0,0"
@@ -28,7 +28,8 @@
                     Fill="{DynamicResource NavigationViewSelectionIndicatorForeground}"
                     Opacity="0.0"
                     RadiusX="2"
-                    RadiusY="2" />
+                    RadiusY="2"
+                    RenderTransformOrigin="0.5,0.5" />
 
                 <Grid HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                     <Grid.RowDefinitions>
@@ -42,7 +43,7 @@
                         Margin="0"
                         Content="{TemplateBinding Icon}"
                         TextElement.FontSize="{StaticResource NavigationViewFluentIconSize}"
-                        TextElement.Foreground="{DynamicResource NavigationViewItemForegroundLeftFluent}" />
+                        TextElement.Foreground="{TemplateBinding Foreground}" />
 
                     <Grid
                         x:Name="ContentGrid"
@@ -56,7 +57,7 @@
                             ContentTemplate="{TemplateBinding ContentTemplate}"
                             RecognizesAccessKey="True"
                             TextElement.FontSize="{TemplateBinding FontSize}"
-                            TextElement.Foreground="{DynamicResource NavigationViewItemForegroundLeftFluent}" />
+                            TextElement.Foreground="{TemplateBinding Foreground}" />
                     </Grid>
 
                     <ContentPresenter
@@ -70,100 +71,35 @@
             </Grid>
         </Border>
         <ControlTemplate.Triggers>
-            <Trigger Property="IsActive" Value="True">
-                <Setter TargetName="ActiveRectangle" Property="Opacity" Value="1.0" />
-                <Setter TargetName="MainBorder" Property="Background" Value="{DynamicResource NavigationViewItemBackgroundSelectedLeftFluent}" />
-                <Setter TargetName="IconContentPresenter" Property="TextElement.Foreground" Value="{DynamicResource NavigationViewSelectionIndicatorForeground}" />
-                <Setter TargetName="ElementContentPresenter" Property="Margin" Value="0" />
-                <Trigger.EnterActions>
-                    <BeginStoryboard>
-                        <Storyboard>
-                            <DoubleAnimation
-                                Storyboard.TargetName="ContentGrid"
-                                Storyboard.TargetProperty="Height"
-                                From="{StaticResource NavigationViewFluentIconSize}"
-                                To="0"
-                                Duration="0:0:.16" />
-                            <DoubleAnimation
-                                Storyboard.TargetName="ContentGrid"
-                                Storyboard.TargetProperty="Opacity"
-                                From="1"
-                                To="0"
-                                Duration="0:0:.16" />
-                            <DoubleAnimation
-                                Storyboard.TargetName="MainBorder"
-                                Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Opacity)"
-                                From="0"
-                                To="1"
-                                Duration="0:0:.16" />
-                        </Storyboard>
-                    </BeginStoryboard>
-                </Trigger.EnterActions>
-                <Trigger.ExitActions>
-                    <BeginStoryboard>
-                        <Storyboard>
-                            <DoubleAnimation
-                                Storyboard.TargetName="ContentGrid"
-                                Storyboard.TargetProperty="Height"
-                                From="0"
-                                To="{StaticResource NavigationViewFluentIconSize}"
-                                Duration="0:0:.16" />
-                            <DoubleAnimation
-                                Storyboard.TargetName="ContentGrid"
-                                Storyboard.TargetProperty="Opacity"
-                                From="0"
-                                To="1"
-                                Duration="0:0:.16" />
-                            <DoubleAnimation
-                                Storyboard.TargetName="MainBorder"
-                                Storyboard.TargetProperty="(Border.BorderBrush).(SolidColorBrush.Opacity)"
-                                From="1"
-                                To="0"
-                                Duration="0:0:.16" />
-                        </Storyboard>
-                    </BeginStoryboard>
-                </Trigger.ExitActions>
-            </Trigger>
             <Trigger Property="Icon" Value="{x:Null}">
                 <Setter TargetName="IconContentPresenter" Property="Visibility" Value="Collapsed" />
             </Trigger>
             <Trigger Property="InfoBadge" Value="{x:Null}">
-                <Setter TargetName="PART_InfoBadge" Property="Margin" Value="0" />
                 <Setter TargetName="PART_InfoBadge" Property="Visibility" Value="Collapsed" />
             </Trigger>
-            <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="MainBorder" Property="Background" Value="{DynamicResource NavigationViewItemBackgroundSelectedLeftFluent}" />
+            <Trigger Property="IsEnabled" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource NavigationViewItemForegroundLeftFluent}" />
             </Trigger>
             <MultiTrigger>
                 <MultiTrigger.Conditions>
+                    <Condition Property="IsEnabled" Value="True" />
+                    <Condition Property="IsPressed" Value="False" />
+                    <Condition Property="IsActive" Value="True" />
+                </MultiTrigger.Conditions>
+                <Setter TargetName="MainBorder" Property="Background" Value="{DynamicResource NavigationViewItemBackgroundSelectedLeftFluent}" />
+                <Setter TargetName="IconContentPresenter" Property="TextElement.Foreground" Value="{DynamicResource NavigationViewSelectionIndicatorForeground}" />
+            </MultiTrigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="IsEnabled" Value="True" />
+                    <Condition Property="IsPressed" Value="False" />
                     <Condition Property="IsMouseOver" Value="True" />
                     <Condition Property="IsActive" Value="False" />
                 </MultiTrigger.Conditions>
-                <MultiTrigger.Setters>
-                    <Setter TargetName="IconContentPresenter" Property="TextElement.Foreground" Value="{DynamicResource NavigationViewItemForegroundPointerOverLeftFluent}" />
-                    <Setter TargetName="ContentGrid" Property="TextElement.Foreground" Value="{DynamicResource NavigationViewItemForegroundPointerOverLeftFluent}" />
-                </MultiTrigger.Setters>
+                <Setter TargetName="MainBorder" Property="Background" Value="{DynamicResource NavigationViewItemBackgroundSelectedLeftFluent}" />
+                <Setter TargetName="IconContentPresenter" Property="TextElement.Foreground" Value="{DynamicResource NavigationViewItemForegroundPointerOverLeftFluent}" />
+                <Setter TargetName="ElementContentPresenter" Property="TextElement.Foreground" Value="{DynamicResource NavigationViewItemForegroundPointerOverLeftFluent}" />
             </MultiTrigger>
-            <!--
-                    <MultiTrigger>
-                        <MultiTrigger.Conditions>
-                            <Condition Property="IsActive" Value="False" />
-                            <Condition Property="IsMouseOver" Value="True" />
-                        </MultiTrigger.Conditions>
-                        <MultiTrigger.Setters>
-                            <Setter TargetName="MainBorder" Property="Background" Value="{DynamicResource ControlFillColorDefault}" />
-                        </MultiTrigger.Setters>
-                    </MultiTrigger>
-                    <MultiTrigger>
-                        <MultiTrigger.Conditions>
-                            <Condition Property="IsActive" Value="True" />
-                            <Condition Property="IsMouseOver" Value="True" />
-                        </MultiTrigger.Conditions>
-                        <MultiTrigger.Setters>
-                            <Setter TargetName="MainBorder" Property="Background" Value="{DynamicResource ControlFillColorDefault}" />
-                        </MultiTrigger.Setters>
-                    </MultiTrigger>
-            -->
         </ControlTemplate.Triggers>
     </ControlTemplate>
 

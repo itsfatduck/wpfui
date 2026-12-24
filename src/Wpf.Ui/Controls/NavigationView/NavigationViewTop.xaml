@@ -10,7 +10,7 @@
     </ResourceDictionary.MergedDictionaries>
 
     <ControlTemplate x:Key="TopNavigationViewTemplate" TargetType="{x:Type controls:NavigationView}">
-        <Grid>
+        <Grid Margin="{TemplateBinding FrameMargin}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
@@ -34,7 +34,7 @@
                     Visibility="{TemplateBinding IsBackButtonVisible,
                                                  Converter={StaticResource BackButtonVisibilityToVisibilityConverter}}">
                     <controls:Button.Icon>
-                        <controls:SymbolIcon Symbol="ArrowLeft48" />
+                        <controls:SymbolIcon Style="{StaticResource NavigationViewBackIconStyle}" />
                     </controls:Button.Icon>
                 </controls:Button>
 
@@ -44,22 +44,26 @@
                     Margin="0"
                     Content="{TemplateBinding PaneHeader}" />
 
-                <controls:NavigationViewItemsControl
-                    x:Name="PART_MenuItemsItemsControl"
+                <ScrollViewer
                     Grid.Column="2"
+                    CanContentScroll="False"
                     Focusable="False"
-                    KeyboardNavigation.DirectionalNavigation="Contained"
-                    ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                    ScrollViewer.VerticalScrollBarVisibility="Disabled">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel
-                                Margin="0"
-                                IsItemsHost="True"
-                                Orientation="Horizontal" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                </controls:NavigationViewItemsControl>
+                    HorizontalScrollBarVisibility="Auto"
+                    VerticalScrollBarVisibility="Disabled">
+                    <controls:NavigationViewItemsControl
+                        x:Name="PART_MenuItemsItemsControl"
+                        Focusable="False"
+                        KeyboardNavigation.DirectionalNavigation="Contained">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel
+                                    Margin="0"
+                                    IsItemsHost="True"
+                                    Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </controls:NavigationViewItemsControl>
+                </ScrollViewer>
 
                 <!--  Auto Suggest Box  -->
                 <ContentPresenter Grid.Column="3" Content="{TemplateBinding AutoSuggestBox}" />
@@ -70,22 +74,26 @@
                     Margin="0"
                     Content="{TemplateBinding PaneFooter}" />
 
-                <controls:NavigationViewItemsControl
-                    x:Name="PART_FooterMenuItemsItemsControl"
+                <ScrollViewer
                     Grid.Column="5"
+                    CanContentScroll="False"
                     Focusable="False"
-                    KeyboardNavigation.DirectionalNavigation="Contained"
-                    ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                    ScrollViewer.VerticalScrollBarVisibility="Disabled">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel
-                                Margin="0"
-                                IsItemsHost="True"
-                                Orientation="Horizontal" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                </controls:NavigationViewItemsControl>
+                    HorizontalScrollBarVisibility="Auto"
+                    VerticalScrollBarVisibility="Disabled">
+                    <controls:NavigationViewItemsControl
+                        x:Name="PART_FooterMenuItemsItemsControl"
+                        Focusable="False"
+                        KeyboardNavigation.DirectionalNavigation="Contained">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel
+                                    Margin="0"
+                                    IsItemsHost="True"
+                                    Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </controls:NavigationViewItemsControl>
+                </ScrollViewer>
             </Grid>
 
             <Grid Grid.Row="1">
@@ -125,7 +133,10 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <Border x:Name="MainBorder" Background="Transparent">
+            <Border
+                x:Name="MainBorder"
+                Background="{TemplateBinding Background}"
+                CornerRadius="{TemplateBinding Border.CornerRadius}">
                 <Grid>
                     <Grid
                         Margin="8,8,8,8"
@@ -144,7 +155,7 @@
                             VerticalAlignment="Center"
                             Content="{TemplateBinding Icon}"
                             TextElement.FontSize="16"
-                            TextElement.Foreground="{DynamicResource NavigationViewItemForeground}" />
+                            TextElement.Foreground="{TemplateBinding Foreground}" />
 
                         <ContentPresenter
                             x:Name="ElementContentPresenter"
@@ -171,11 +182,11 @@
                             Content="{TemplateBinding InfoBadge}" />
                     </Grid>
                     <Rectangle
-                        x:Name="ActiveRectangle"
+                        x:Name="PART_SelectionIndicator"
+                        RenderTransformOrigin="0.5,0.5"
                         Grid.Column="0"
                         Width="16"
                         Height="3"
-                        Margin="0,0,0,-4"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Bottom"
                         Fill="{DynamicResource NavigationViewSelectionIndicatorForeground}"
@@ -219,7 +230,7 @@
                     </Border.Effect>
 
                     <controls:NavigationViewItemsControl
-                        x:Name="SubMenuItemsPresenter"
+                        x:Name="PART_SubMenuItems"
                         Focusable="False"
                         ItemsSource="{TemplateBinding MenuItems}"
                         KeyboardNavigation.DirectionalNavigation="Contained"
@@ -238,6 +249,7 @@
                                         <ControlTemplate TargetType="{x:Type controls:NavigationViewItem}">
                                             <Border
                                                 x:Name="MainBorder"
+                                                Background="{TemplateBinding Background}"
                                                 Height="25"
                                                 Margin="0"
                                                 Padding="0"
@@ -251,7 +263,8 @@
                                                         <ColumnDefinition Width="*" MinWidth="120" />
                                                     </Grid.ColumnDefinitions>
                                                     <Rectangle
-                                                        x:Name="ActiveRectangle"
+                                                        x:Name="PART_SelectionIndicator"
+                                                        RenderTransformOrigin="0.5,0.5"
                                                         Grid.Column="0"
                                                         Width="3"
                                                         Height="16"
@@ -272,7 +285,7 @@
                                                         Content="{TemplateBinding Icon}"
                                                         Focusable="False"
                                                         TextElement.FontSize="16"
-                                                        TextElement.Foreground="{DynamicResource NavigationViewItemForeground}" />
+                                                        TextElement.Foreground="{TemplateBinding Foreground}" />
                                                     <ContentPresenter
                                                         x:Name="ElementContentPresenter"
                                                         Grid.Column="2"
@@ -283,21 +296,9 @@
                                                         ContentTemplate="{TemplateBinding ContentTemplate}"
                                                         RecognizesAccessKey="True"
                                                         TextElement.FontSize="14"
-                                                        TextElement.Foreground="{DynamicResource NavigationViewItemForeground}" />
+                                                        TextElement.Foreground="{TemplateBinding Foreground}" />
                                                 </Grid>
                                             </Border>
-                                            <ControlTemplate.Triggers>
-                                                <Trigger Property="IsActive" Value="True">
-                                                    <Setter TargetName="ActiveRectangle" Property="Opacity" Value="1.0" />
-                                                    <Setter TargetName="MainBorder" Property="Background" Value="{DynamicResource NavigationViewItemBackgroundSelected}" />
-                                                </Trigger>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="MainBorder" Property="Background" Value="{DynamicResource NavigationViewItemBackgroundPointerOver}" />
-                                                </Trigger>
-                                                <Trigger Property="IsPressed" Value="True">
-                                                    <Setter TargetName="MainBorder" Property="Background" Value="{DynamicResource NavigationViewItemBackgroundPressed}" />
-                                                </Trigger>
-                                            </ControlTemplate.Triggers>
                                         </ControlTemplate>
                                     </Setter.Value>
                                 </Setter>
@@ -312,47 +313,6 @@
             <Trigger Property="HasMenuItems" Value="True">
                 <Setter TargetName="PART_ChevronGrid" Property="Visibility" Value="Visible" />
                 <Setter TargetName="PART_ChevronGrid" Property="Width" Value="20" />
-            </Trigger>
-            <Trigger Property="IsExpanded" Value="True">
-
-                <Trigger.EnterActions>
-                    <BeginStoryboard>
-                        <Storyboard>
-                            <DoubleAnimation
-                                Storyboard.TargetName="SubMenuItemsPresenter"
-                                Storyboard.TargetProperty="(UIElement.Opacity)"
-                                From="0.0"
-                                To="1.0"
-                                Duration="0:0:0.167" />
-                            <!--<DoubleAnimation
-                                Storyboard.TargetName="ChevronIcon"
-                                Storyboard.TargetProperty="(Control.RenderTransform).(RotateTransform.Angle)"
-                                To="-180"
-                                Duration="00:00:00.167" />-->
-                        </Storyboard>
-                    </BeginStoryboard>
-                </Trigger.EnterActions>
-                <Trigger.ExitActions>
-                    <BeginStoryboard>
-                        <Storyboard>
-                            <DoubleAnimation
-                                Storyboard.TargetName="SubMenuItemsPresenter"
-                                Storyboard.TargetProperty="(UIElement.Opacity)"
-                                From="1.0"
-                                To="0.0"
-                                Duration="0:0:0.167" />
-
-                            <!--<DoubleAnimation
-                                Storyboard.TargetName="ChevronIcon"
-                                Storyboard.TargetProperty="(Control.RenderTransform).(RotateTransform.Angle)"
-                                To="0"
-                                Duration="00:00:00.167" />-->
-                        </Storyboard>
-                    </BeginStoryboard>
-                </Trigger.ExitActions>
-            </Trigger>
-            <Trigger Property="IsActive" Value="True">
-                <Setter TargetName="ActiveRectangle" Property="Opacity" Value="1.0" />
             </Trigger>
             <Trigger Property="Icon" Value="{x:Null}">
                 <Setter TargetName="IconContentPresenter" Property="Visibility" Value="Collapsed" />

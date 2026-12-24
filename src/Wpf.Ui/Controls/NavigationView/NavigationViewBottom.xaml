@@ -62,7 +62,7 @@
                     Visibility="{TemplateBinding IsBackButtonVisible,
                                                  Converter={StaticResource BackButtonVisibilityToVisibilityConverter}}">
                     <controls:Button.Icon>
-                        <controls:SymbolIcon Symbol="ArrowLeft48" />
+                        <controls:SymbolIcon Style="{StaticResource NavigationViewBackIconStyle}" />
                     </controls:Button.Icon>
                 </controls:Button>
 
@@ -121,7 +121,10 @@
     </ControlTemplate>
 
     <ControlTemplate x:Key="BottomCompactNavigationViewItemTemplate" TargetType="{x:Type controls:NavigationViewItem}">
-        <Border x:Name="MainBorder" Background="Transparent">
+        <Border
+            x:Name="MainBorder"
+            Background="{TemplateBinding Background}"
+            CornerRadius="{TemplateBinding Border.CornerRadius}">
             <Grid>
                 <Grid
                     Margin="12,8,12,8"
@@ -140,7 +143,7 @@
                         VerticalAlignment="Center"
                         Content="{TemplateBinding Icon}"
                         TextElement.FontSize="16"
-                        TextElement.Foreground="{DynamicResource NavigationViewItemForeground}" />
+                        TextElement.Foreground="{TemplateBinding Foreground}" />
 
                     <ContentPresenter
                         x:Name="ElementContentPresenter"
@@ -162,11 +165,11 @@
                         Content="{TemplateBinding InfoBadge}" />
                 </Grid>
                 <Rectangle
-                    x:Name="ActiveRectangle"
+                    x:Name="PART_SelectionIndicator"
+                    RenderTransformOrigin="0.5,0.5"
                     Grid.Column="0"
                     Width="16"
                     Height="3"
-                    Margin="0,0,0,-4"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Bottom"
                     Fill="{DynamicResource NavigationViewSelectionIndicatorForeground}"
@@ -176,9 +179,6 @@
             </Grid>
         </Border>
         <ControlTemplate.Triggers>
-            <Trigger Property="IsActive" Value="True">
-                <Setter TargetName="ActiveRectangle" Property="Opacity" Value="1.0" />
-            </Trigger>
             <Trigger Property="Icon" Value="{x:Null}">
                 <Setter TargetName="IconContentPresenter" Property="Visibility" Value="Collapsed" />
             </Trigger>

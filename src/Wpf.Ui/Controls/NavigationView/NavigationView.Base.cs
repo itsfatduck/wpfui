@@ -70,6 +70,7 @@ public partial class NavigationView : System.Windows.Controls.Control, INavigati
 
             INavigationViewItem? previous = field;
             field = value;
+            RevealTopSelection();
             if (UIElementAutomationPeer.FromElement(this) is NavigationViewAutomationPeer peer)
             {
                 peer.NotifySelection(previous, value);
@@ -109,7 +110,7 @@ public partial class NavigationView : System.Windows.Controls.Control, INavigati
         _ = VisualStateManager.GoToState(
             navigationView,
             navigationView.IsPaneOpen ? "PaneOpen" : "PaneCompact",
-            true
+            Motion.GetIsEnabled(navigationView)
         );
     }
 
@@ -120,10 +121,6 @@ public partial class NavigationView : System.Windows.Controls.Control, INavigati
 
         NavigationStack.CollectionChanged += NavigationStackOnCollectionChanged;
 
-        InvalidateArrange();
-        InvalidateVisual();
-        UpdateLayout();
-
         RefreshMenuItems();
     }
 
@@ -132,6 +129,7 @@ public partial class NavigationView : System.Windows.Controls.Control, INavigati
         AttachTemplateEvents();
 
         UpdateVisualState(this);
+        RevealTopSelection();
     }
 
     /// <summary>
@@ -157,9 +155,36 @@ public partial class NavigationView : System.Windows.Controls.Control, INavigati
     /// <summary>
     /// This virtual method is called when ActualWidth or ActualHeight (or both) changed.
     /// </summary>
-    protected virtual void OnSizeChanged(object sender, SizeChangedEventArgs e)
+    protected virtual void OnSizeChanged(object sender, SizeChangedEventArgs e) { }
+
+    private void OnMenuScrollChanged(object sender, System.Windows.Controls.ScrollChangedEventArgs e)
     {
-        // TODO: Update reveal
+        if (e.OriginalSource == sender && (e.ViewportWidthChange != 0 || e.ExtentWidthChange != 0))
+        {
+            RevealTopSelection();
+        }
+    }
+
+    private void RevealTopSelection(bool afterMove = false)
+    {
+        if (
+            !IsLoaded
+            || PaneDisplayMode != NavigationViewPaneDisplayMode.Top
+            || SelectedItem is not NavigationViewItem { IsVisible: true } item
+            || System.Windows.Controls.ItemsControl.ItemsControlFromItemContainer(item)?.Parent
+                is not System.Windows.Controls.ScrollViewer { ScrollableWidth: > 0 } viewer
+            || !item.IsDescendantOf(viewer)
+        )
+        {
+            return;
+        }
+
+        // ScrollViewer resolves BringIntoView after layout. A Move can leave the extent unchanged.
+        Rect bounds = item.TransformToAncestor(viewer).TransformBounds(new Rect(item.RenderSize));
+        if (afterMove || bounds.Left < 0 || bounds.Right > viewer.ViewportWidth)
+        {
+            item.BringIntoView();
+        }
     }
 
     /// <summary>
@@ -207,13 +232,8 @@ public partial class NavigationView : System.Windows.Controls.Control, INavigati
     /// </summary>
     protected virtual void OnPaneDisplayModeChanged()
     {
-        switch (PaneDisplayMode)
-        {
-            case NavigationViewPaneDisplayMode.LeftFluent:
-                SetCurrentValue(IsBackButtonVisibleProperty, NavigationViewBackButtonVisible.Collapsed);
-                SetCurrentValue(IsPaneToggleVisibleProperty, false);
-                break;
-        }
+        CoerceValue(IsBackButtonVisibleProperty);
+        CoerceValue(IsPaneToggleVisibleProperty);
     }
 
     /// <summary>
@@ -487,31 +507,56 @@ public partial class NavigationView : System.Windows.Controls.Control, INavigati
             return;
         }
 
-        DeactivateMenuItems(MenuItems);
-        DeactivateMenuItems(FooterMenuItems);
+        _ = PageIdOrTargetTagNavigationViewsDictionary.TryGetValue(
+            Journal[^1],
+            out INavigationViewItem? current
+        );
+        if (NavigationStack.Count > 1 && NavigationStack[0].IsMenuElement)
+        {
+            current = NavigationStack[0];
+        }
 
-        if (!PageIdOrTargetTagNavigationViewsDictionary.TryGetValue(Journal[^1], out INavigationViewItem? currentItem))
+        NavigationViewItem? keep = current
+            is NavigationViewItem { IsActive: true, NavigationViewItemParent: null } active
+            ? active
+            : null;
+        DeactivateMenuItems(MenuItems, keep);
+        DeactivateMenuItems(FooterMenuItems, keep);
+
+        if (current is null || keep is not null)
         {
             return;
         }
 
-        if (currentItem.NavigationViewItemParent is null)
+        if (current.NavigationViewItemParent is { } parent)
         {
-            currentItem.Activate(this);
-            return;
+            current.Deactivate(this);
+            parent.Activate(this);
         }
-
-        currentItem.Deactivate(this);
-        currentItem.NavigationViewItemParent?.Activate(this);
+        else
+        {
+            current.Activate(this);
+        }
     }
 
-    protected void DeactivateMenuItems(IEnumerable list)
+    protected void DeactivateMenuItems(IEnumerable list) => DeactivateMenuItems(list, null);
+
+    private void DeactivateMenuItems(IEnumerable list, NavigationViewItem? keep)
     {
-        foreach (var item in list)
+        foreach (object? value in list)
         {
-            if (item is NavigationViewItem singleNavigationViewItem)
+            if (value is not NavigationViewItem item)
             {
-                singleNavigationViewItem.Deactivate(this);
+                continue;
+            }
+
+            if (item != keep)
+            {
+                item.Deactivate(this);
+            }
+            else if (item.IsExpanded)
+            {
+                item.SetCurrentValue(NavigationViewItem.IsExpandedProperty, false);
             }
         }
     }

@@ -184,6 +184,16 @@ public partial class NavigationView
         }
 
         NavigationViewContentPresenter.Navigated += OnNavigationViewContentPresenterNavigated;
+        if (MenuItemsItemsControl.Parent is System.Windows.Controls.ScrollViewer menu)
+        {
+            menu.ScrollChanged += OnMenuScrollChanged;
+        }
+
+        if (FooterMenuItemsItemsControl.Parent is System.Windows.Controls.ScrollViewer footer)
+        {
+            footer.ScrollChanged += OnMenuScrollChanged;
+        }
+
         if (BackButton is not null)
         {
             BackButton.Click += OnBackButtonClick;
@@ -222,6 +232,16 @@ public partial class NavigationView
         }
 
         NavigationViewContentPresenter.Navigated -= OnNavigationViewContentPresenterNavigated;
+        if (MenuItemsItemsControl.Parent is System.Windows.Controls.ScrollViewer menu)
+        {
+            menu.ScrollChanged -= OnMenuScrollChanged;
+        }
+
+        if (FooterMenuItemsItemsControl.Parent is System.Windows.Controls.ScrollViewer footer)
+        {
+            footer.ScrollChanged -= OnMenuScrollChanged;
+        }
+
         if (BackButton is not null)
         {
             BackButton.Click -= OnBackButtonClick;

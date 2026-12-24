@@ -6,7 +6,17 @@
         <ResourceDictionary Source="pack://application:,,,/Wpf.Ui;component/Controls/NavigationView/NavigationViewConstants.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
+    <Style x:Key="NavigationViewBackIconStyle" TargetType="{x:Type controls:SymbolIcon}">
+        <Setter Property="Symbol" Value="ArrowLeft48" />
+        <Style.Triggers>
+            <Trigger Property="FlowDirection" Value="RightToLeft">
+                <Setter Property="Symbol" Value="ArrowRight48" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <Style x:Key="BasePaneButtonStyle" TargetType="{x:Type controls:Button}">
+        <Setter Property="FocusVisualStyle" Value="{DynamicResource NavigationViewFocusVisualStyle}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource ButtonForeground}" />
         <Setter Property="BorderBrush" Value="Transparent" />

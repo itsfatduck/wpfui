@@ -435,7 +435,16 @@ public partial class NavigationView
     private bool UpdateContent(object? content, object? dataContext = null, INavigationViewItem? item = null)
     {
         int version = _navigationVersion;
-        if (!NavigationViewContentPresenter.Navigate(content) || version != _navigationVersion)
+        if (NavigationViewContentPresenter is null)
+        {
+            _ = ApplyTemplate();
+        }
+
+        if (
+            NavigationViewContentPresenter is null
+            || !NavigationViewContentPresenter.Navigate(content)
+            || version != _navigationVersion
+        )
         {
             return false;
         }
@@ -498,7 +507,12 @@ public partial class NavigationView
 
         if (addToNavigationStack && !NavigationStack.Contains(viewItem))
         {
-            viewItem.Activate(this);
+            // The breadcrumb advances, but the menu selection belongs to the root.
+            if (NavigationStack.Count == 0 || !NavigationStack[0].IsMenuElement)
+            {
+                viewItem.Activate(this);
+            }
+
             NavigationStack.Add(viewItem);
         }
 

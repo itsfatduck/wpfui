@@ -14,7 +14,10 @@
     xmlns:controls="clr-namespace:Wpf.Ui.Controls">
 
     <ControlTemplate x:Key="DefaultNavigationViewContentPresenterControlTemplate" TargetType="{x:Type controls:NavigationViewContentPresenter}">
-        <ContentPresenter x:Name="PART_FrameCP" Margin="{TemplateBinding Padding}" />
+        <ContentPresenter
+            x:Name="PART_FrameCP"
+            Margin="{TemplateBinding Padding}"
+            FlowDirection="{TemplateBinding FlowDirection}" />
     </ControlTemplate>
 
     <ControlTemplate x:Key="DefaultNavigationViewContentPresenterWithDynamicScrollViewerControlTemplate" TargetType="{x:Type controls:NavigationViewContentPresenter}">
@@ -22,7 +25,10 @@
             HorizontalAlignment="Stretch"
             VerticalAlignment="Stretch"
             Focusable="False">
-            <ContentPresenter x:Name="PART_FrameCP" Margin="{TemplateBinding Padding}" />
+            <ContentPresenter
+                x:Name="PART_FrameCP"
+                Margin="{TemplateBinding Padding}"
+                FlowDirection="{TemplateBinding FlowDirection}" />
         </controls:DynamicScrollViewer>
     </ControlTemplate>
 

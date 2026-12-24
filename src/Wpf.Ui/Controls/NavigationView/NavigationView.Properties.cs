@@ -124,7 +124,11 @@ public partial class NavigationView
         nameof(IsBackButtonVisible),
         typeof(NavigationViewBackButtonVisible),
         typeof(NavigationView),
-        new FrameworkPropertyMetadata(NavigationViewBackButtonVisible.Auto)
+        new FrameworkPropertyMetadata(NavigationViewBackButtonVisible.Auto, null, static (d, value) =>
+            ((NavigationView)d).PaneDisplayMode == NavigationViewPaneDisplayMode.LeftFluent
+                ? NavigationViewBackButtonVisible.Collapsed
+                : value
+        )
     );
 
     /// <summary>Identifies the <see cref="IsPaneToggleVisible"/> dependency property.</summary>
@@ -132,7 +136,9 @@ public partial class NavigationView
         nameof(IsPaneToggleVisible),
         typeof(bool),
         typeof(NavigationView),
-        new FrameworkPropertyMetadata(true)
+        new FrameworkPropertyMetadata(true, null, static (d, value) =>
+            ((NavigationView)d).PaneDisplayMode == NavigationViewPaneDisplayMode.LeftFluent ? false : value
+        )
     );
 
     /// <summary>Identifies the <see cref="IsPaneOpen"/> dependency property.</summary>
@@ -504,6 +510,10 @@ public partial class NavigationView
         }
 
         RefreshMenuItems();
+        if (e.Action == NotifyCollectionChangedAction.Move)
+        {
+            RevealTopSelection(afterMove: true);
+        }
     }
 
     private bool CanIndexAppend(IList items, IList added)

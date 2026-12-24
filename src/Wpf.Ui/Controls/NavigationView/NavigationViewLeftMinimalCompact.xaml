@@ -19,7 +19,7 @@
                 MinHeight="40"
                 Margin="0"
                 Padding="0"
-                Background="{DynamicResource NavigationViewItemBackground}"
+                Background="{TemplateBinding Background}"
                 BorderBrush="{TemplateBinding BorderBrush}"
                 BorderThickness="1"
                 CornerRadius="{TemplateBinding Border.CornerRadius}">
@@ -38,11 +38,11 @@
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
                             Content="{TemplateBinding Icon}"
-                            Foreground="{DynamicResource NavigationViewItemForeground}" />
+                            Foreground="{TemplateBinding Foreground}" />
                     </Grid>
 
                     <Rectangle
-                        x:Name="ActiveRectangle"
+                        x:Name="PART_SelectionIndicator"
                         Grid.Column="0"
                         Width="3"
                         Height="16"
@@ -52,7 +52,8 @@
                         Fill="{DynamicResource NavigationViewSelectionIndicatorForeground}"
                         Opacity="0.0"
                         RadiusX="2"
-                        RadiusY="2" />
+                        RadiusY="2"
+                        RenderTransformOrigin="0.5,0.5" />
 
                     <ContentPresenter
                         x:Name="ElementContentPresenter"
@@ -101,7 +102,7 @@
                                         MinHeight="40"
                                         Margin="0"
                                         Padding="0"
-                                        Background="Transparent"
+                                        Background="{TemplateBinding Background}"
                                         BorderBrush="{TemplateBinding BorderBrush}"
                                         BorderThickness="1"
                                         CornerRadius="{TemplateBinding Border.CornerRadius}">
@@ -120,11 +121,11 @@
                                                     HorizontalAlignment="Center"
                                                     VerticalAlignment="Center"
                                                     Content="{TemplateBinding Icon}"
-                                                    TextElement.Foreground="{DynamicResource NavigationViewItemForeground}" />
+                                                    TextElement.Foreground="{TemplateBinding Foreground}" />
                                             </Grid>
 
                                             <Rectangle
-                                                x:Name="ActiveRectangle"
+                                                x:Name="PART_SelectionIndicator"
                                                 Grid.Column="0"
                                                 Width="3"
                                                 Height="16"
@@ -134,7 +135,8 @@
                                                 Fill="{DynamicResource NavigationViewSelectionIndicatorForeground}"
                                                 Opacity="0.0"
                                                 RadiusX="2"
-                                                RadiusY="2" />
+                                                RadiusY="2"
+                                                RenderTransformOrigin="0.5,0.5" />
 
                                             <ContentPresenter
                                                 x:Name="ElementContentPresenter"
@@ -181,28 +183,9 @@
                 <Setter TargetName="ChevronIcon" Property="Visibility" Value="Visible" />
                 <Setter TargetName="ChevronIcon" Property="Margin" Value="8,0,8,0" />
             </Trigger>
-            <Trigger Property="IsActive" Value="True">
-                <Setter TargetName="ActiveRectangle" Property="Opacity" Value="1.0" />
-                <Setter TargetName="MainBorder" Property="Background" Value="{DynamicResource NavigationViewItemBackgroundSelected}" />
-                <!--<Setter TargetName="IconContentPresenter" Property="Filled" Value="True" /> -->
-                <!--<Setter TargetName="IconContentPresenter" Property="Foreground" Value="{DynamicResource NavigationViewSelectionIndicatorForeground}" />-->
-            </Trigger>
             <Trigger Property="Icon" Value="{x:Null}">
                 <Setter TargetName="IconContentPresenter" Property="Visibility" Value="Collapsed" />
             </Trigger>
-            <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="MainBorder" Property="Background" Value="{DynamicResource NavigationViewItemBackgroundPointerOver}" />
-            </Trigger>
-            <MultiTrigger>
-                <MultiTrigger.Conditions>
-                    <Condition Property="IsMouseOver" Value="True" />
-                    <Condition Property="IsActive" Value="False" />
-                </MultiTrigger.Conditions>
-                <MultiTrigger.Setters>
-                    <Setter TargetName="IconContentPresenter" Property="Foreground" Value="{DynamicResource NavigationViewItemForeground}" />
-                    <Setter TargetName="ElementContentPresenter" Property="TextElement.Foreground" Value="{DynamicResource NavigationViewItemForeground}" />
-                </MultiTrigger.Setters>
-            </MultiTrigger>
         </ControlTemplate.Triggers>
     </ControlTemplate>
 

@@ -10,7 +10,11 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Shapes;
 
 // ReSharper disable once CheckNamespace
 namespace Wpf.Ui.Controls;
@@ -20,12 +24,18 @@ namespace Wpf.Ui.Controls;
 /// When needed, it can be used as a normal button with a <see cref="System.Windows.Controls.Primitives.ButtonBase.Click"/> action.
 /// </summary>
 [TemplatePart(Name = TemplateElementChevronGrid, Type = typeof(Grid))]
+[TemplatePart(Name = SelectionIndicatorName, Type = typeof(Rectangle))]
+[TemplatePart(Name = SubMenuItemsName, Type = typeof(NavigationViewItemsControl))]
+[TemplatePart(Name = ExpandChevronName, Type = typeof(SymbolIcon))]
 public class NavigationViewItem
     : System.Windows.Controls.Primitives.ButtonBase,
         INavigationViewItem,
         IIconControl
 {
     protected const string TemplateElementChevronGrid = "PART_ChevronGrid";
+    private const string SelectionIndicatorName = "PART_SelectionIndicator";
+    private const string SubMenuItemsName = "PART_SubMenuItems";
+    private const string ExpandChevronName = "PART_ExpandChevron";
 
     private static readonly DependencyPropertyKey MenuItemsPropertyKey = DependencyProperty.RegisterReadOnly(
         nameof(MenuItems),
@@ -63,7 +73,7 @@ public class NavigationViewItem
         nameof(IsActive),
         typeof(bool),
         typeof(NavigationViewItem),
-        new PropertyMetadata(false)
+        new PropertyMetadata(false, static (d, _) => ((NavigationViewItem)d).UpdateIndicator(true))
     );
 
     /// <summary>Identifies the <see cref="IsPaneOpen"/> dependency property.</summary>
@@ -71,7 +81,7 @@ public class NavigationViewItem
         nameof(IsPaneOpen),
         typeof(bool),
         typeof(NavigationViewItem),
-        new PropertyMetadata(false)
+        new PropertyMetadata(false, OnLabelChanged)
     );
 
     /// <summary>Identifies the <see cref="IsExpanded"/> dependency property.</summary>
@@ -87,7 +97,7 @@ public class NavigationViewItem
         nameof(Icon),
         typeof(IconElement),
         typeof(NavigationViewItem),
-        new PropertyMetadata(null, null, IconElement.Coerce)
+        new PropertyMetadata(null, OnLabelChanged, IconElement.Coerce)
     );
 
     /// <summary>Identifies the <see cref="TargetPageTag"/> dependency property.</summary>
@@ -230,12 +240,32 @@ public class NavigationViewItem
     internal WeakReference<NavigationView>? MenuOwner { get; set; }
 
     private NavigationView? _navigationView;
+    private Rectangle? _indicator;
+    private ScaleTransform? _scale;
+    private DependencyProperty _scaleAxis = ScaleTransform.ScaleYProperty;
+    private NavigationViewItemsControl? _subMenu;
+    private RotateTransform? _rotation;
 
     static NavigationViewItem()
     {
         DefaultStyleKeyProperty.OverrideMetadata(
             typeof(NavigationViewItem),
             new FrameworkPropertyMetadata(typeof(NavigationViewItem))
+        );
+        ContentProperty.OverrideMetadata(typeof(NavigationViewItem), new FrameworkPropertyMetadata(OnLabelChanged));
+        ToolTipProperty.OverrideMetadata(
+            typeof(NavigationViewItem),
+            new FrameworkPropertyMetadata(null, null, CoerceToolTip)
+        );
+        Motion.IsEnabledProperty.OverrideMetadata(
+            typeof(NavigationViewItem),
+            new FrameworkPropertyMetadata(static (d, e) =>
+            {
+                if (e.NewValue is false)
+                {
+                    ((NavigationViewItem)d).SettleVisuals();
+                }
+            })
         );
         NavigationView.NavigationParentProperty.OverrideMetadata(
             typeof(NavigationViewItem),
@@ -258,7 +288,11 @@ public class NavigationViewItem
         Id = Guid.NewGuid().ToString("n");
 
         Loaded += (_, _) => SetNavigationView(NavigationView.GetNavigationParent(this));
-        Unloaded += (_, _) => SetNavigationView(null);
+        Unloaded += (_, _) =>
+        {
+            SettleVisuals();
+            SetNavigationView(null);
+        };
 
         // Initialize the `Items` collection
         var menuItems = new ObservableCollection<object>();
@@ -355,6 +389,143 @@ public class NavigationViewItem
         base.OnApplyTemplate();
 
         ChevronGrid = GetTemplateChild(TemplateElementChevronGrid) as Grid;
+        _indicator = GetTemplateChild(SelectionIndicatorName) as Rectangle;
+        _subMenu = GetTemplateChild(SubMenuItemsName) as NavigationViewItemsControl;
+        SettleVisuals();
+        CoerceValue(ToolTipProperty);
+    }
+
+    protected override void OnTemplateChanged(ControlTemplate oldTemplate, ControlTemplate newTemplate)
+    {
+        SettleVisuals();
+        ChevronGrid = null;
+        _indicator = null;
+        _scale = null;
+        _subMenu = null;
+        _rotation = null;
+        base.OnTemplateChanged(oldTemplate, newTemplate);
+    }
+
+    private static void OnLabelChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) =>
+        d.CoerceValue(ToolTipProperty);
+
+    private static object? CoerceToolTip(DependencyObject d, object? value)
+    {
+        var item = (NavigationViewItem)d;
+        if (
+            value is null
+            && item._navigationView?.PaneDisplayMode == NavigationViewPaneDisplayMode.Left
+            && !item.IsPaneOpen
+            && item.NavigationViewItemParent is null
+            && item.Icon is not null
+            && item.Content is string text
+            && !string.IsNullOrWhiteSpace(text)
+            && BindingOperations.GetBindingExpressionBase(item, ToolTipProperty)?.Status
+                is null or BindingStatus.Detached
+        )
+        {
+            return text;
+        }
+
+        return value;
+    }
+
+    private void SettleVisuals()
+    {
+        UpdateIndicator(false);
+        UpdateExpansion(false);
+    }
+
+    private void UpdateExpansion(bool animate)
+    {
+        if (_subMenu is not { } items)
+        {
+            return;
+        }
+
+        animate = animate && IsLoaded && Motion.GetIsEnabled(this);
+        Transition(items, OpacityProperty, IsExpanded ? 1 : 0, 167, animate && IsExpanded);
+
+        if (
+            _rotation is null
+            && GetTemplateChild(ExpandChevronName) is SymbolIcon { RenderTransform: RotateTransform angle } chevron
+        )
+        {
+            if (angle.IsFrozen)
+            {
+                if (!IsExpanded && angle.Angle == 0)
+                {
+                    return;
+                }
+
+                chevron.RenderTransform = angle = angle.Clone();
+            }
+
+            _rotation = angle;
+        }
+
+        if (_rotation is not null)
+        {
+            Transition(_rotation, RotateTransform.AngleProperty, IsExpanded ? -180 : 0, 167, animate);
+        }
+    }
+
+    private void UpdateIndicator(bool animate)
+    {
+        if (_indicator is not { } indicator)
+        {
+            return;
+        }
+
+        animate = animate && IsLoaded && Motion.GetIsEnabled(this);
+        Transition(indicator, OpacityProperty, IsActive ? 1 : 0, 200, animate);
+
+        if (_scale is null && animate && indicator.RenderTransform == Transform.Identity)
+        {
+            // WPF clears template dimensions before OnTemplateChanged can stop the animation.
+            _scaleAxis = indicator.Width > indicator.Height
+                ? ScaleTransform.ScaleXProperty
+                : ScaleTransform.ScaleYProperty;
+            _scale = new ScaleTransform();
+            _scale.SetValue(_scaleAxis, IsActive ? 0.25 : 1);
+            indicator.RenderTransform = _scale;
+        }
+
+        if (_scale is not null)
+        {
+            Transition(_scale, _scaleAxis, IsActive ? 1 : 0.25, 250, animate);
+        }
+    }
+
+    private static void Transition<T>(
+        T target,
+        DependencyProperty property,
+        double end,
+        int duration,
+        bool animate
+    )
+        where T : DependencyObject, IAnimatable
+    {
+        var current = (double)target.GetValue(property);
+        if (current == end && !target.HasAnimatedProperties)
+        {
+            return;
+        }
+
+        // The template part needs a persistent base value when the animation clock stops.
+        target.SetValue(property, end);
+        if (animate && current != end)
+        {
+            var transition = new DoubleAnimation(current, end, TimeSpan.FromMilliseconds(duration))
+            {
+                EasingFunction = new CircleEase { EasingMode = EasingMode.EaseOut },
+            };
+            Motion.Animate(target, transition, property);
+        }
+        else
+        {
+            target.BeginAnimation(property, null);
+        }
     }
 
     /// <inheritdoc />
@@ -379,7 +550,10 @@ public class NavigationViewItem
             return;
         }
 
-        if (HasMenuItems && navigationView.IsPaneOpen)
+        if (
+            HasMenuItems
+            && (navigationView.IsPaneOpen || navigationView.PaneDisplayMode == NavigationViewPaneDisplayMode.Top)
+        )
         {
             SetCurrentValue(IsExpandedProperty, !IsExpanded);
         }
@@ -468,7 +642,9 @@ public class NavigationViewItem
 
     private static void OnIsExpandedChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        if (UIElementAutomationPeer.FromElement((NavigationViewItem)d) is NavigationViewItemAutomationPeer peer)
+        var item = (NavigationViewItem)d;
+        item.UpdateExpansion(true);
+        if (UIElementAutomationPeer.FromElement(item) is NavigationViewItemAutomationPeer peer)
         {
             peer.NotifyExpansion((bool)e.NewValue);
         }
@@ -539,6 +715,8 @@ public class NavigationViewItem
             navigationView.PaneClosed += OnPaneChanged;
             SetCurrentValue(IsPaneOpenProperty, navigationView.IsPaneOpen);
         }
+
+        CoerceValue(ToolTipProperty);
     }
 
     private void OnPaneChanged(NavigationView sender, RoutedEventArgs args)
