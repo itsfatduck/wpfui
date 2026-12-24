@@ -3,13 +3,13 @@
 // Copyright (C) Leszek Pomianowski and WPF UI Contributors.
 // All Rights Reserved.
 
-using System.Reflection;
+using System.Runtime.InteropServices;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.Graphics.Gdi;
 using Wpf.Ui.Input;
 using Wpf.Ui.Interop;
 using Size = System.Windows.Size;
-#if NET8_0_OR_GREATER
-using System.Runtime.CompilerServices;
-#endif
 
 // ReSharper disable once CheckNamespace
 namespace Wpf.Ui.Controls;
@@ -253,18 +253,16 @@ public class MessageBox : System.Windows.Window
     /// </summary>
     public IRelayCommand TemplateButtonCommand => (IRelayCommand)GetValue(TemplateButtonCommandProperty);
 
-#if !NET8_0_OR_GREATER
-    private static readonly PropertyInfo CanCenterOverWPFOwnerPropertyInfo = typeof(Window).GetProperty(
-        "CanCenterOverWPFOwner",
-        BindingFlags.NonPublic | BindingFlags.Instance
-    )!;
-#endif
+    private bool _isClosing;
+    private MessageBoxResult _pendingResult;
+    private CancellationToken _pendingCancellation;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="MessageBox"/> class.
     /// </summary>
     public MessageBox()
     {
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Topmost = true;
         SetValue(TemplateButtonCommandProperty, new RelayCommand<MessageBoxButton>(OnButtonClick));
 
@@ -301,17 +299,29 @@ public class MessageBox : System.Windows.Window
     /// Displays a message box
     /// </summary>
     /// <returns><see cref="MessageBoxResult"/></returns>
-    /// <exception cref="TaskCanceledException">Thrown if the operation is canceled.</exception>
+    /// <exception cref="OperationCanceledException">The request was canceled before showing or the window accepted cancellation.</exception>
+    /// <exception cref="InvalidOperationException">This window has already been shown.</exception>
     public async Task<MessageBoxResult> ShowDialogAsync(
         bool showAsDialog = true,
         CancellationToken cancellationToken = default
     )
     {
-        Tcs = new TaskCompletionSource<MessageBoxResult>();
-        CancellationTokenRegistration tokenRegistration = cancellationToken.Register(
-            o => Tcs.TrySetCanceled((CancellationToken)o!),
-            cancellationToken
-        );
+        cancellationToken.ThrowIfCancellationRequested();
+        if (Tcs is not null)
+        {
+            throw new InvalidOperationException("This message box has already been shown.");
+        }
+
+        Tcs = new TaskCompletionSource<MessageBoxResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationTokenRegistration tokenRegistration = cancellationToken.Register(() =>
+        {
+            if (!Dispatcher.HasShutdownStarted)
+            {
+                _ = Dispatcher.BeginInvoke(
+                    new Action(() => RequestClose(MessageBoxResult.None, cancellationToken))
+                );
+            }
+        });
 
         try
         {
@@ -350,39 +360,17 @@ public class MessageBox : System.Windows.Window
         switch (WindowStartupLocation)
         {
             case WindowStartupLocation.Manual:
+                break;
             case WindowStartupLocation.CenterScreen:
                 CenterWindowOnScreen();
                 break;
             case WindowStartupLocation.CenterOwner:
-                if (!CanCenterOverWPFOwner() || Owner.WindowState is WindowState.Minimized)
-                {
-                    CenterWindowOnScreen();
-                }
-                else
-                {
-                    CenterWindowOnOwner();
-                }
-
+                CenterWindowOnOwner();
                 break;
             default:
                 throw new InvalidOperationException();
         }
     }
-
-    // CanCenterOverWPFOwner property see https://source.dot.net/#PresentationFramework/System/Windows/Window.cs,e679e433777b21b8
-    private bool CanCenterOverWPFOwner()
-    {
-#if NET8_0_OR_GREATER
-        return CanCenterOverWPFOwnerAccessor(this);
-#else
-        return (bool)CanCenterOverWPFOwnerPropertyInfo.GetValue(this)!;
-#endif
-    }
-
-#if NET8_0_OR_GREATER
-    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_CanCenterOverWPFOwner")]
-    private static extern bool CanCenterOverWPFOwnerAccessor(Window w);
-#endif
 
     /// <summary>
     /// Resizes the MessageBox to fit the content's size, including margins.
@@ -404,30 +392,78 @@ public class MessageBox : System.Windows.Window
 
     protected override void OnClosing(CancelEventArgs e)
     {
-        base.OnClosing(e);
+        _isClosing = true;
+        try
+        {
+            base.OnClosing(e);
+        }
+        finally
+        {
+            _isClosing = false;
+        }
+    }
 
-        if (e.Cancel)
+    protected override void OnClosed(EventArgs e)
+    {
+        if (_pendingCancellation.IsCancellationRequested)
+        {
+            _ = Tcs?.TrySetCanceled(_pendingCancellation);
+        }
+        else
+        {
+            _ = Tcs?.TrySetResult(_pendingResult);
+        }
+
+        base.OnClosed(e);
+    }
+
+    protected virtual void CenterWindowOnScreen() => CenterWithinWorkArea(null);
+
+    private void CenterWindowOnOwner()
+    {
+        // A maximized owner's Left and Top still describe its restore position.
+        if (
+            Owner is not { IsVisible: true, WindowState: not WindowState.Minimized }
+            || PresentationSource.FromVisual(Owner) is not HwndSource source
+            || !PInvoke.GetWindowRect(new HWND(source.Handle), out RECT bounds)
+        )
+        {
+            CenterWindowOnScreen();
+            return;
+        }
+
+        CenterWithinWorkArea(bounds);
+    }
+
+    private void CenterWithinWorkArea(RECT? ownerBounds)
+    {
+        if (
+            PresentationSource.FromVisual(Owner ?? this) is not HwndSource source
+            || PresentationSource.FromVisual(this)?.CompositionTarget is not { } target
+        )
         {
             return;
         }
 
-        _ = Tcs?.TrySetResult(MessageBoxResult.None);
-    }
+        HMONITOR monitor = PInvoke.MonitorFromWindow(
+            new HWND(source.Handle),
+            MONITOR_FROM_FLAGS.MONITOR_DEFAULTTONEAREST
+        );
+        var info = new MONITORINFO { cbSize = (uint)Marshal.SizeOf<MONITORINFO>() };
+        if (!PInvoke.GetMonitorInfo(monitor, ref info))
+        {
+            return;
+        }
 
-    protected virtual void CenterWindowOnScreen()
-    {
-        double screenWidth = SystemParameters.PrimaryScreenWidth;
-        double screenHeight = SystemParameters.PrimaryScreenHeight;
-
-        SetCurrentValue(LeftProperty, (screenWidth / 2) - (Width / 2));
-        SetCurrentValue(TopProperty, (screenHeight / 2) - (Height / 2));
-    }
-
-    private void CenterWindowOnOwner()
-    {
-        double left = Owner.Left + ((Owner.Width - Width) / 2);
-        double top = Owner.Top + ((Owner.Height - Height) / 2);
-
+        RECT bounds = ownerBounds ?? info.rcWork;
+        Matrix fromPixels = target.TransformFromDevice;
+        Point center = fromPixels.Transform(
+            new Point((bounds.left + bounds.right) / 2d, (bounds.top + bounds.bottom) / 2d)
+        );
+        Point start = fromPixels.Transform(new Point(info.rcWork.left, info.rcWork.top));
+        Point end = fromPixels.Transform(new Point(info.rcWork.right, info.rcWork.bottom));
+        double left = Math.Max(start.X, Math.Min(center.X - (Width / 2), end.X - Width));
+        double top = Math.Max(start.Y, Math.Min(center.Y - (Height / 2), end.Y - Height));
         SetCurrentValue(LeftProperty, left);
         SetCurrentValue(TopProperty, top);
     }
@@ -445,8 +481,28 @@ public class MessageBox : System.Windows.Window
             _ => MessageBoxResult.None,
         };
 
-        _ = Tcs?.TrySetResult(result);
-        base.Close();
+        RequestClose(result);
+    }
+
+    private void RequestClose(MessageBoxResult result, CancellationToken cancellationToken = default)
+    {
+        if (_isClosing || Tcs is not { Task.IsCompleted: false })
+        {
+            return;
+        }
+
+        _pendingResult = result;
+        _pendingCancellation = cancellationToken;
+        try
+        {
+            base.Close();
+        }
+        finally
+        {
+            // A vetoed close must not supply the result of a later dismissal.
+            _pendingResult = MessageBoxResult.None;
+            _pendingCancellation = default;
+        }
     }
 
     private void RemoveTitleBarAndApplyMica()

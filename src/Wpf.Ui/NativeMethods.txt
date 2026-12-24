@@ -9,6 +9,8 @@ SetWindowLong
 GetWindowLong
 SetWindowRgn
 GetWindowRect
+MonitorFromWindow
+GetMonitorInfo
 GetSystemMetrics
 GetSystemMetricsForDpi
 IsWindow
