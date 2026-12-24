@@ -62,47 +62,42 @@
                                     <controls:Arc.RenderTransform>
                                         <RotateTransform />
                                     </controls:Arc.RenderTransform>
+                                    <controls:Arc.Resources>
+                                        <Style TargetType="{x:Type controls:Arc}">
+                                            <Style.Triggers>
+                                                <MultiTrigger>
+                                                    <MultiTrigger.Conditions>
+                                                        <Condition Property="IsVisible" Value="True" />
+                                                        <Condition Property="IsEnabled" Value="True" />
+                                                        <Condition Property="controls:Motion.IsEnabled" Value="True" />
+                                                    </MultiTrigger.Conditions>
+                                                    <MultiTrigger.EnterActions>
+                                                        <BeginStoryboard Name="RotateStoryboard">
+                                                            <Storyboard>
+                                                                <DoubleAnimation
+                                                                    RepeatBehavior="Forever"
+                                                                    Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                                    To="360"
+                                                                    Duration="0:0:2" />
+                                                                <DoubleAnimation
+                                                                    AutoReverse="True"
+                                                                    RepeatBehavior="Forever"
+                                                                    Storyboard.TargetProperty="EndAngle"
+                                                                    From="100"
+                                                                    To="320"
+                                                                    Duration="0:0:5" />
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </MultiTrigger.EnterActions>
+                                                    <MultiTrigger.ExitActions>
+                                                        <RemoveStoryboard BeginStoryboardName="RotateStoryboard" />
+                                                    </MultiTrigger.ExitActions>
+                                                </MultiTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </controls:Arc.Resources>
                                 </controls:Arc>
                             </Grid>
-                            <ControlTemplate.Triggers>
-                                <EventTrigger SourceName="Arc" RoutedEvent="Loaded">
-                                    <BeginStoryboard Name="RotateStoryboard">
-                                        <Storyboard>
-                                            <DoubleAnimation
-                                                RepeatBehavior="Forever"
-                                                Storyboard.TargetName="Arc"
-                                                Storyboard.TargetProperty="(Canvas.RenderTransform).(RotateTransform.Angle)"
-                                                To="360"
-                                                Duration="0:0:2" />
-                                            <DoubleAnimation
-                                                AutoReverse="True"
-                                                RepeatBehavior="Forever"
-                                                Storyboard.TargetName="Arc"
-                                                Storyboard.TargetProperty="EndAngle"
-                                                From="100"
-                                                To="320"
-                                                Duration="0:0:5" />
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </EventTrigger>
-                                <Trigger Property="IsEnabled" Value="True">
-                                    <Trigger.EnterActions>
-                                        <ResumeStoryboard BeginStoryboardName="RotateStoryboard" />
-                                    </Trigger.EnterActions>
-                                    <Trigger.ExitActions>
-                                        <PauseStoryboard BeginStoryboardName="RotateStoryboard" />
-                                    </Trigger.ExitActions>
-                                </Trigger>
-                                <Trigger Property="IsVisible" Value="True">
-                                    <Trigger.EnterActions>
-                                        <ResumeStoryboard BeginStoryboardName="RotateStoryboard" />
-                                    </Trigger.EnterActions>
-                                    <Trigger.ExitActions>
-                                        <PauseStoryboard BeginStoryboardName="RotateStoryboard" />
-                                        <SeekStoryboard BeginStoryboardName="RotateStoryboard" Offset="0" />
-                                    </Trigger.ExitActions>
-                                </Trigger>
-                            </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
