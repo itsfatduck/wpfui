@@ -4,6 +4,7 @@
 // All Rights Reserved.
 
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 
 // ReSharper disable once CheckNamespace
 namespace Wpf.Ui.Controls;
@@ -16,7 +17,8 @@ public class Flyout : System.Windows.Controls.ContentControl
 {
     private const string ElementPopup = "PART_Popup";
 
-    private System.Windows.Controls.Primitives.Popup? _popup = default;
+    private Popup? _popup;
+    private FocusTarget? _caller;
 
     /// <summary>Identifies the <see cref="IsOpen"/> dependency property.</summary>
     public static readonly DependencyProperty IsOpenProperty = DependencyProperty.Register(
@@ -96,20 +98,31 @@ public class Flyout : System.Windows.Controls.ContentControl
     /// </summary>
     public override void OnApplyTemplate()
     {
+        if (_popup is not null)
+        {
+            _popup.Opened -= OnPopupOpened;
+            _popup.Closed -= OnPopupClosed;
+            if (_popup.Child is UIElement child)
+            {
+                child.KeyDown -= OnPopupKeyDown;
+            }
+        }
+
         base.OnApplyTemplate();
 
-        _popup = GetTemplateChild(ElementPopup) as System.Windows.Controls.Primitives.Popup;
-
+        _popup = GetTemplateChild(ElementPopup) as Popup;
         if (_popup is null)
         {
+            ClearCaller();
             return;
         }
 
-        _popup.Opened -= OnPopupOpened;
         _popup.Opened += OnPopupOpened;
-
-        _popup.Closed -= OnPopupClosed;
         _popup.Closed += OnPopupClosed;
+        if (_popup.Child is UIElement root)
+        {
+            root.KeyDown += OnPopupKeyDown;
+        }
     }
 
     public void Show()
@@ -130,12 +143,74 @@ public class Flyout : System.Windows.Controls.ContentControl
 
     protected virtual void OnPopupOpened(object? sender, EventArgs e)
     {
+        if (
+            _popup?.Child is { IsKeyboardFocusWithin: false } child
+            && Window.GetWindow(this) is { IsActive: true } owner
+        )
+        {
+            IInputElement? focused = Keyboard.FocusedElement;
+            if (focused is FrameworkElement caller && caller != owner && Window.GetWindow(caller) == owner)
+            {
+                ClearCaller();
+                _caller = new FocusTarget(owner, caller);
+                caller.Unloaded += OnCallerUnloaded;
+                caller.KeyDown += OnPopupKeyDown;
+            }
+
+            // Moving focus out of an unrelated editor can commit a pending LostFocus binding.
+            if (
+                ReferenceEquals(focused, TemplatedParent)
+                || focused is not (TextBoxBase { IsReadOnly: false } or System.Windows.Controls.PasswordBox)
+            )
+            {
+                _ = child.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+            }
+        }
+
         RaiseEvent(new RoutedEventArgs(OpenedEvent, this));
     }
 
     protected virtual void OnPopupClosed(object? sender, EventArgs e)
     {
+        FocusTarget? caller = _caller;
+        ClearCaller();
         Hide();
+        if (
+            caller is { Owner.IsActive: true, Element.IsEnabled: true }
+            && Window.GetWindow(this) == caller.Owner
+            && caller.IsCurrent()
+            && (
+                Keyboard.FocusedElement is null
+                || Keyboard.FocusedElement == caller.Owner
+                || _popup?.Child?.IsKeyboardFocusWithin == true
+            )
+        )
+        {
+            _ = caller.Element.Focus();
+        }
+
         RaiseEvent(new RoutedEventArgs(ClosedEvent, this));
+    }
+
+    private void OnCallerUnloaded(object sender, RoutedEventArgs e) => ClearCaller();
+
+    private void ClearCaller()
+    {
+        if (_caller?.Element is FrameworkElement caller)
+        {
+            caller.Unloaded -= OnCallerUnloaded;
+            caller.KeyDown -= OnPopupKeyDown;
+        }
+
+        _caller = null;
+    }
+
+    private void OnPopupKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && IsOpen)
+        {
+            e.Handled = true;
+            Hide();
+        }
     }
 }

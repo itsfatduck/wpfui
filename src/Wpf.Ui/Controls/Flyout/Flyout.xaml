@@ -65,6 +65,39 @@
                             </Border>
                         </Popup>
                     </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Popup.PopupAnimation" Value="Fade">
+                            <Setter TargetName="PART_Popup" Property="Popup.PopupAnimation" Value="None" />
+                        </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsOpen" Value="True" />
+                                <Condition Property="Popup.PopupAnimation" Value="Fade" />
+                                <Condition Property="controls:Motion.IsEnabled" Value="True" />
+                            </MultiTrigger.Conditions>
+                            <MultiTrigger.EnterActions>
+                                <BeginStoryboard x:Name="OpenFlyout">
+                                    <Storyboard FillBehavior="Stop">
+                                        <DoubleAnimation
+                                            Storyboard.TargetName="PopupBorder"
+                                            Storyboard.TargetProperty="Opacity"
+                                            From="0"
+                                            To="1"
+                                            Duration="00:00:00.083" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </MultiTrigger.EnterActions>
+                            <MultiTrigger.ExitActions>
+                                <RemoveStoryboard BeginStoryboardName="OpenFlyout" />
+                            </MultiTrigger.ExitActions>
+                        </MultiTrigger>
+                        <Trigger Property="controls:Motion.IsEnabled" Value="False">
+                            <Setter TargetName="PART_Popup" Property="Popup.PopupAnimation" Value="None" />
+                            <Trigger.ExitActions>
+                                <RemoveStoryboard BeginStoryboardName="OpenFlyout" />
+                            </Trigger.ExitActions>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
