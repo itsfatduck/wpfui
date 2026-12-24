@@ -78,16 +78,14 @@ public class SplitButton : Button
         Unloaded += static (sender, _) =>
         {
             var self = (SplitButton)sender;
-
+            self.SetContextMenu(null);
             self.ReleaseTemplateResources();
         };
         Loaded += static (sender, _) =>
         {
             var self = (SplitButton)sender;
-            if (self.SplitButtonToggleButton != null)
-            {
-                self.AttachToggleButtonClick();
-            }
+            self.SetContextMenu(self.Flyout as ContextMenu);
+            self.AttachToggleButtonClick();
         };
     }
 
@@ -114,11 +112,45 @@ public class SplitButton : Button
     /// <param name="value">The new value of <see cref="FlyoutProperty"/>.</param>
     protected virtual void OnFlyoutChanged(object value)
     {
-        if (value is ContextMenu contextMenu)
+        if (IsLoaded)
         {
-            _contextMenu = contextMenu;
+            SetContextMenu(value as ContextMenu);
+        }
+    }
+
+    private void SetContextMenu(ContextMenu? menu)
+    {
+        if (_contextMenu == menu)
+        {
+            return;
+        }
+
+        if (_contextMenu != null)
+        {
+            _contextMenu.Opened -= OnContextMenuOpened;
+            _contextMenu.Closed -= OnContextMenuClosed;
+            if (_contextMenu.IsOpen && _contextMenu.PlacementTarget == this)
+            {
+                _contextMenu.SetCurrentValue(ContextMenu.IsOpenProperty, false);
+            }
+        }
+
+        _contextMenu = menu;
+        if (_contextMenu != null)
+        {
             _contextMenu.Opened += OnContextMenuOpened;
             _contextMenu.Closed += OnContextMenuClosed;
+        }
+
+        UpdateDropDownState();
+    }
+
+    private void UpdateDropDownState()
+    {
+        bool isOpen = _contextMenu is { IsOpen: true } && _contextMenu.PlacementTarget == this;
+        if (IsDropDownOpen != isOpen)
+        {
+            SetCurrentValue(IsDropDownOpenProperty, isOpen);
         }
     }
 
@@ -130,15 +162,9 @@ public class SplitButton : Button
         }
     }
 
-    protected virtual void OnContextMenuClosed(object sender, RoutedEventArgs e)
-    {
-        SetCurrentValue(IsDropDownOpenProperty, false);
-    }
+    protected virtual void OnContextMenuClosed(object sender, RoutedEventArgs e) => UpdateDropDownState();
 
-    protected virtual void OnContextMenuOpened(object sender, RoutedEventArgs e)
-    {
-        SetCurrentValue(IsDropDownOpenProperty, true);
-    }
+    protected virtual void OnContextMenuOpened(object sender, RoutedEventArgs e) => UpdateDropDownState();
 
     /// <summary>This method is invoked when the <see cref="IsDropDownOpenProperty"/> changes.</summary>
     /// <param name="currentValue">The new value of <see cref="IsDropDownOpenProperty"/>.</param>
@@ -147,24 +173,44 @@ public class SplitButton : Button
     /// <inheritdoc />
     public override void OnApplyTemplate()
     {
+        if (SplitButtonToggleButton != null)
+        {
+            ReleaseTemplateResources();
+        }
+
         base.OnApplyTemplate();
+        SplitButtonToggleButton = GetTemplateChild(TemplateElementToggleButton) as ToggleButton;
+        _splitButtonToggleBorder = GetTemplateChild(TemplateElementToggle) as Border;
+        AttachToggleButtonClick();
+    }
 
-        if (GetTemplateChild(TemplateElementToggleButton) is ToggleButton toggleButton)
+    /// <inheritdoc />
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (e.SystemKey == Key.Down && TryOpenMenu())
         {
-            SplitButtonToggleButton = toggleButton;
-            AttachToggleButtonClick();
-        }
-        else
-        {
-            throw new NullReferenceException(
-                $"Element {nameof(TemplateElementToggleButton)} of type {typeof(ToggleButton)} not found in {typeof(SplitButton)}"
-            );
+            e.Handled = true;
+            return;
         }
 
-        if (GetTemplateChild(TemplateElementToggle) is Border toggleBorder)
+        // A popup can fail to acquire keyboard focus, leaving the primary action focused.
+        if (IsKeyboardFocused && _contextMenu is { IsOpen: true } menu && menu.PlacementTarget == this)
         {
-            _splitButtonToggleBorder = toggleBorder;
+            if (e.Key == Key.Escape)
+            {
+                menu.SetCurrentValue(ContextMenu.IsOpenProperty, false);
+                e.Handled = true;
+                return;
+            }
+
+            if (e.Key is Key.Enter or Key.Space)
+            {
+                e.Handled = true;
+                return;
+            }
         }
+
+        base.OnKeyDown(e);
     }
 
     /// <summary>
@@ -181,7 +227,7 @@ public class SplitButton : Button
 
     private void OnSplitButtonToggleButtonOnPreviewMouseLeftButtonUp(object sender, MouseEventArgs e)
     {
-        if (sender is not ToggleButton || _contextMenu is null || _splitButtonToggleBorder is null)
+        if (_splitButtonToggleBorder is null)
         {
             return;
         }
@@ -194,9 +240,20 @@ public class SplitButton : Button
             return;
         }
 
-        _contextMenu.SetCurrentValue(MinWidthProperty, ActualWidth);
-        _contextMenu.SetCurrentValue(ContextMenu.PlacementTargetProperty, this);
-        _contextMenu.SetCurrentValue(ContextMenu.PlacementProperty, PlacementMode.Bottom);
-        _contextMenu.SetCurrentValue(ContextMenu.IsOpenProperty, true);
+        TryOpenMenu();
+    }
+
+    private bool TryOpenMenu()
+    {
+        if (!IsEnabled || _contextMenu is not { IsOpen: false } menu)
+        {
+            return false;
+        }
+
+        menu.SetCurrentValue(MinWidthProperty, ActualWidth);
+        menu.SetCurrentValue(ContextMenu.PlacementTargetProperty, this);
+        menu.SetCurrentValue(ContextMenu.PlacementProperty, PlacementMode.Bottom);
+        menu.SetCurrentValue(ContextMenu.IsOpenProperty, true);
+        return true;
     }
 }

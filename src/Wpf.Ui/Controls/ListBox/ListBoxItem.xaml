@@ -35,7 +35,8 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Border" Property="Background" Value="{DynamicResource MenuBarItemBackgroundSelected}"/>
+                            <Setter TargetName="Border" Property="Background" Value="{DynamicResource MenuBarItemBackgroundSelected}" />
+                            <Setter Property="Foreground" Value="{DynamicResource MenuBarItemTextForegroundSelected}" />
                         </Trigger>
                         
                         <Trigger Property="IsSelected" Value="True">
