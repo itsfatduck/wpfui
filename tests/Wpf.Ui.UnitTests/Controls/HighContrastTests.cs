@@ -32,6 +32,29 @@ public class HighContrastTests
     [InlineData("HC2")]
     [InlineData("HCBlack")]
     [InlineData("HCWhite")]
+    public Task StatusFillsAndInverseText_UseTheHighlightPair(string theme) =>
+        ControlTestWindow.RunAsync(_ =>
+        {
+            var palette = new ResourceDictionary
+            {
+                Source = new Uri($"pack://application:,,,/Wpf.Ui;component/Resources/Theme/{theme}.xaml"),
+            };
+            Color ColorOf(string key) => Assert.IsType<SolidColorBrush>(palette[key]).Color;
+
+            Color highlight = ColorOf("SystemColorHighlightColorBrush");
+            Color highlightText = ColorOf("SystemColorHighlightTextColorBrush");
+            Assert.Equal(highlight, ColorOf("SystemFillColorSuccessBrush"));
+            Assert.Equal(highlight, ColorOf("SystemFillColorCautionBrush"));
+            Assert.Equal(highlight, ColorOf("SystemFillColorCriticalBrush"));
+            Assert.Equal(highlightText, ColorOf("TextFillColorInverseBrush"));
+            return Task.CompletedTask;
+        });
+
+    [Theory]
+    [InlineData("HC1")]
+    [InlineData("HC2")]
+    [InlineData("HCBlack")]
+    [InlineData("HCWhite")]
     public Task SwitchTheme_PreservesTrackAndPressedGlyphContrast(string theme) =>
         ControlTestWindow.RunAsync(async window =>
         {
