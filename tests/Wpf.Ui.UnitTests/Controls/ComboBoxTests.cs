@@ -9,11 +9,133 @@ using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Wpf.Ui.Controls;
 
 namespace Wpf.Ui.UnitTests.Controls;
 
 public class ComboBoxTests
 {
+    [Fact]
+    public Task Hint_IgnoresTextFromAHiddenEditor() =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            var box = new ComboBox
+            {
+                IsEditable = true,
+                ItemsSource = new[] { "Beta" },
+                SelectedIndex = 0,
+            };
+            ComboBoxHelper.SetPlaceholderText(box, "Choose");
+            window.Content = box;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+            box.IsEditable = false;
+            box.SelectedIndex = -1;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            System.Windows.Controls.TextBlock hint = Assert.IsType<System.Windows.Controls.TextBlock>(
+                box.Template.FindName("Placeholder", box)
+            );
+
+            Assert.True(hint.IsVisible);
+            Assert.Equal("Choose", hint.Text);
+        });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Hint_RequiresNoSelectionOrText(bool editable) =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            var box = new ComboBox { IsEditable = editable, ItemsSource = new[] { string.Empty, "Beta" } };
+            ComboBoxHelper.SetPlaceholderText(box, "Choose");
+            window.Content = box;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            System.Windows.Controls.TextBlock hint = Assert.IsType<System.Windows.Controls.TextBlock>(
+                box.Template.FindName("Placeholder", box)
+            );
+
+            Assert.True(hint.IsVisible);
+            Assert.False(hint.IsHitTestVisible);
+            Assert.Equal(-1, box.SelectedIndex);
+            Assert.Equal(string.Empty, box.Text);
+            Assert.Equal("Choose", hint.Text);
+
+            box.SelectedIndex = 0;
+            Assert.False(hint.IsVisible);
+            box.SelectedIndex = -1;
+            Assert.True(hint.IsVisible);
+            box.Text = " ";
+            Assert.False(hint.IsVisible);
+            box.Text = null;
+            Assert.True(hint.IsVisible);
+
+            ComboBoxHelper.SetPlaceholderText(box, "Chọn");
+            Assert.Equal("Chọn", hint.Text);
+            Assert.Equal(-1, box.SelectedIndex);
+            ComboBoxHelper.SetPlaceholderText(box, null);
+            Assert.False(hint.IsVisible);
+        });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task DropDown_DisablingMotionSettlesWithoutReplayingOnEnable(bool interrupt) =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            var box = new ComboBox { ItemsSource = new[] { "Alpha", "Beta", "Gamma" }, SelectedIndex = 1 };
+            window.Content = box;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Popup popup = Assert.IsType<Popup>(box.Template.FindName("Popup", box));
+            Border border = Assert.IsType<Border>(box.Template.FindName("DropDownBorder", box));
+            SymbolIcon icon = Assert.IsType<SymbolIcon>(box.Template.FindName("ChevronIcon", box));
+            popup.Child.Opacity = 0;
+            window.Closed += (_, _) => box.IsDropDownOpen = false;
+
+            await SetOpenAsync(true);
+            AssertOpen();
+            Motion.SetIsEnabled(window, true);
+            await ControlTestWindow.NextFrameAsync();
+            AssertOpen();
+            await SetOpenAsync(false);
+            Assert.False(popup.IsOpen);
+            Assert.Equal(0, Assert.IsType<RotateTransform>(icon.RenderTransform).Angle);
+            Assert.False(icon.RenderTransform.HasAnimatedProperties);
+
+            async Task SetOpenAsync(bool open)
+            {
+                Motion.SetIsEnabled(window, interrupt);
+                box.IsDropDownOpen = open;
+                if (interrupt)
+                {
+                    await ControlTestWindow.NextFrameAsync();
+                    Assert.True(icon.RenderTransform.HasAnimatedProperties);
+                    if (open)
+                    {
+                        Assert.True(border.RenderTransform.HasAnimatedProperties);
+                    }
+
+                    Motion.SetIsEnabled(window, false);
+                }
+
+                await ControlTestWindow.NextFrameAsync();
+            }
+
+            void AssertOpen()
+            {
+                Assert.True(popup.IsOpen);
+                Assert.Equal(180, Assert.IsType<RotateTransform>(icon.RenderTransform).Angle);
+                Assert.False(icon.RenderTransform.HasAnimatedProperties);
+                Assert.Equal(0, border.RenderTransform.Value.OffsetY);
+                Assert.False(border.RenderTransform.HasAnimatedProperties);
+                Assert.NotNull(border.Effect);
+                ComboBoxItem item = Assert.IsType<ComboBoxItem>(
+                    box.ItemContainerGenerator.ContainerFromIndex(1)
+                );
+                Assert.True(item.IsSelected);
+                AssertHit(box, popup.Child, item);
+            }
+        });
+
     [Fact]
     public Task DropDown_EndThenEnterSelectsTheLastRow() =>
         ControlTestWindow.RunWithFocusAsync(async window =>
@@ -156,7 +278,7 @@ public class ComboBoxTests
         return viewer;
     }
 
-    private static void AssertHit(ComboBox box, ScrollViewer viewer, ComboBoxItem item)
+    private static void AssertHit(ComboBox box, UIElement viewer, ComboBoxItem item)
     {
         var center = new Point(item.ActualWidth / 2, item.ActualHeight / 2);
         Point point = item.TranslatePoint(center, viewer);

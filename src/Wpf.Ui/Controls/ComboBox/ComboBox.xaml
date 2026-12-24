@@ -211,6 +211,14 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <Grid Grid.Column="0" Margin="{TemplateBinding Padding}">
+                                        <TextBlock
+                                            x:Name="Placeholder"
+                                            VerticalAlignment="Center"
+                                            Foreground="{DynamicResource TextControlPlaceholderForeground}"
+                                            IsHitTestVisible="False"
+                                            Text="{TemplateBinding controls:ComboBoxHelper.PlaceholderText}"
+                                            TextTrimming="CharacterEllipsis"
+                                            Visibility="Collapsed" />
                                         <ContentPresenter
                                             Name="PART_ContentPresenter"
                                             HorizontalAlignment="Stretch"
@@ -254,6 +262,8 @@
                                             x:Name="PART_EditableTextBox"
                                             HorizontalAlignment="Stretch"
                                             VerticalAlignment="Stretch"
+                                            AutomationProperties.HelpText="{TemplateBinding AutomationProperties.HelpText}"
+                                            AutomationProperties.Name="{TemplateBinding AutomationProperties.Name}"
                                             FontSize="{TemplateBinding FontSize}"
                                             Foreground="{TemplateBinding Foreground}"
                                             IsReadOnly="{TemplateBinding IsReadOnly}"
@@ -271,6 +281,7 @@
                                     PopupAnimation="{TemplateBinding Popup.PopupAnimation}"
                                     VerticalOffset="1">
                                     <controls:EffectThicknessDecorator
+                                        x:Name="DropDownShadow"
                                         AnimationDelay="00:00:00.167"
                                         AnimationElement="{Binding ElementName=DropDownBorder}"
                                         Thickness="30,0,30,30">
@@ -329,9 +340,21 @@
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsDropDownOpen" Value="True">
-                            <Trigger.EnterActions>
-                                <BeginStoryboard>
-                                    <Storyboard>
+                            <Setter TargetName="ChevronIcon" Property="RenderTransform">
+                                <Setter.Value>
+                                    <RotateTransform Angle="180" />
+                                </Setter.Value>
+                            </Setter>
+                        </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsDropDownOpen" Value="True" />
+                                <Condition Property="controls:Motion.IsEnabled" Value="True" />
+                            </MultiTrigger.Conditions>
+                            <MultiTrigger.EnterActions>
+                                <RemoveStoryboard BeginStoryboardName="CloseDropDown" />
+                                <BeginStoryboard x:Name="OpenDropDown">
+                                    <Storyboard FillBehavior="Stop">
                                         <DoubleAnimation
                                             Storyboard.TargetName="ChevronIcon"
                                             Storyboard.TargetProperty="(controls:SymbolIcon.RenderTransform).(RotateTransform.Angle)"
@@ -350,10 +373,11 @@
                                         </DoubleAnimation>
                                     </Storyboard>
                                 </BeginStoryboard>
-                            </Trigger.EnterActions>
-                            <Trigger.ExitActions>
-                                <BeginStoryboard>
-                                    <Storyboard>
+                            </MultiTrigger.EnterActions>
+                            <MultiTrigger.ExitActions>
+                                <RemoveStoryboard BeginStoryboardName="OpenDropDown" />
+                                <BeginStoryboard x:Name="CloseDropDown">
+                                    <Storyboard FillBehavior="Stop">
                                         <DoubleAnimation
                                             Storyboard.TargetName="ChevronIcon"
                                             Storyboard.TargetProperty="(controls:SymbolIcon.RenderTransform).(RotateTransform.Angle)"
@@ -362,7 +386,36 @@
                                             Duration="00:00:00.167" />
                                     </Storyboard>
                                 </BeginStoryboard>
+                            </MultiTrigger.ExitActions>
+                        </MultiTrigger>
+                        <Trigger Property="controls:Motion.IsEnabled" Value="False">
+                            <Setter TargetName="DropDownShadow" Property="AnimationElement" Value="{x:Null}" />
+                            <Trigger.EnterActions>
+                                <RemoveStoryboard BeginStoryboardName="OpenDropDown" />
+                                <RemoveStoryboard BeginStoryboardName="CloseDropDown" />
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <RemoveStoryboard BeginStoryboardName="OpenDropDown" />
                             </Trigger.ExitActions>
+                        </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="SelectedIndex" Value="-1" />
+                                <Condition Property="Text" Value="" />
+                                <Condition Property="IsDropDownOpen" Value="False" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Placeholder" Property="Visibility" Value="Visible" />
+                        </MultiTrigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="SelectedIndex" Value="-1" />
+                                <Condition Property="Text" Value="{x:Null}" />
+                                <Condition Property="IsDropDownOpen" Value="False" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Placeholder" Property="Visibility" Value="Visible" />
+                        </MultiTrigger>
+                        <Trigger SourceName="Placeholder" Property="TextBlock.Text" Value="">
+                            <Setter TargetName="Placeholder" Property="Visibility" Value="Collapsed" />
                         </Trigger>
                         <Trigger Property="HasItems" Value="False">
                             <Setter TargetName="DropDownBorder" Property="MinHeight" Value="{StaticResource ComboBoxPopupMinHeight}" />
@@ -384,6 +437,7 @@
                                 <Condition Property="IsKeyboardFocusWithin" Value="True" />
                                 <Condition Property="IsEditable" Value="True" />
                             </MultiTrigger.Conditions>
+                            <Setter TargetName="Placeholder" Property="Visibility" Value="Collapsed" />
                             <Setter TargetName="ContentBorder" Property="Background" Value="{DynamicResource ComboBoxBackgroundFocused}" />
                             <Setter TargetName="AccentBorder" Property="Visibility" Value="Visible" />
                         </MultiTrigger>
