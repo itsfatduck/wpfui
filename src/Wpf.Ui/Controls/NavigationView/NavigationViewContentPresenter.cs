@@ -8,6 +8,7 @@
 using System.Runtime.ExceptionServices;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media.Animation;
 using System.Windows.Navigation;
 using System.Windows.Threading;
 using Wpf.Ui.Abstractions.Controls;
@@ -91,6 +92,16 @@ public class NavigationViewContentPresenter : Frame
             new FrameworkPropertyMetadata(JournalOwnership.UsesParentJournal)
         );
 
+        Motion.IsEnabledProperty.OverrideMetadata(
+            typeof(NavigationViewContentPresenter),
+            new FrameworkPropertyMetadata(OnTransitionInvalidated)
+        );
+
+        TemplateProperty.OverrideMetadata(
+            typeof(NavigationViewContentPresenter),
+            new FrameworkPropertyMetadata(OnTransitionInvalidated)
+        );
+
         if (
             ScrollViewer.CanContentScrollProperty.GetMetadata(typeof(Page))
             == ScrollViewer.CanContentScrollProperty.DefaultMetadata
@@ -105,11 +116,16 @@ public class NavigationViewContentPresenter : Frame
 
     private INavigationAware? _activeView;
     private INavigationAware? _activeModel;
+    private (ContentPresenter Host, AnimationClock? Fade, TranslateTransform? Offset)? _transition;
 
     public NavigationViewContentPresenter()
     {
         Loaded += (_, _) => SetActiveContent(Content);
-        Unloaded += (_, _) => SetActiveContent(null);
+        Unloaded += (_, _) =>
+        {
+            StopTransition();
+            SetActiveContent(null);
+        };
         Navigating += (_, args) =>
         {
             if (args.Navigator == this && args.Content is not null)
@@ -125,6 +141,7 @@ public class NavigationViewContentPresenter : Frame
                 return;
             }
 
+            StopTransition();
             if (IsLoaded)
             {
                 SetActiveContent(args.Content);
@@ -166,8 +183,6 @@ public class NavigationViewContentPresenter : Frame
 
     protected virtual void OnNavigated(NavigationEventArgs eventArgs)
     {
-        ApplyTransitionEffectToNavigatedPage(eventArgs.Content);
-
         if (eventArgs.Content is not DependencyObject dependencyObject)
         {
             return;
@@ -177,16 +192,77 @@ public class NavigationViewContentPresenter : Frame
             IsDynamicScrollViewerEnabledProperty,
             ScrollViewer.GetCanContentScroll(dependencyObject)
         );
-    }
 
-    private void ApplyTransitionEffectToNavigatedPage(object content)
-    {
-        if (TransitionDuration < 1)
+        if (
+            dependencyObject is not UIElement
+            || !Motion.GetIsEnabled(this)
+            || Transition == Transition.None
+            || TransitionDuration < 10
+        )
         {
             return;
         }
 
-        _ = TransitionAnimationProvider.ApplyTransition(content, Transition, TransitionDuration);
+        // Changing the scroll mode can replace the frame template for this visit.
+        _ = ApplyTemplate();
+        if (
+            GetTemplateChild("PART_FrameCP") is ContentPresenter host
+            && IsDefault(host, OpacityProperty)
+            && IsDefault(host, RenderTransformProperty)
+            && IsDefault(host, RenderTransformOriginProperty)
+            && TransitionAnimationProvider.ApplyTransition(
+                host,
+                Transition,
+                TransitionDuration,
+                HandoffBehavior.Compose,
+                out AnimationClock? fade
+            )
+        )
+        {
+            _transition = (host, fade, host.RenderTransform as TranslateTransform);
+        }
+
+        static bool IsDefault(ContentPresenter host, DependencyProperty property)
+        {
+            // WPF detaches a removed fade on the next tick. The next visit can compose with it now.
+            ValueSource source = DependencyPropertyHelper.GetValueSource(host, property);
+            return source.BaseValueSource == BaseValueSource.Default
+                && !source.IsCurrent
+                && (!source.IsAnimated || property == OpacityProperty);
+        }
+    }
+
+    private static void OnTransitionInvalidated(
+        DependencyObject sender,
+        DependencyPropertyChangedEventArgs _
+    ) => ((NavigationViewContentPresenter)sender).StopTransition();
+
+    private void StopTransition()
+    {
+        if (_transition is not { } active)
+        {
+            return;
+        }
+
+        _transition = null;
+        if (active.Fade?.Controller is { } controller)
+        {
+            controller.SeekAlignedToLastTick(
+                active.Fade.Timeline.Duration.TimeSpan,
+                TimeSeekOrigin.BeginTime
+            );
+            controller.Remove();
+        }
+
+        if (active.Offset is { } offset)
+        {
+            offset.BeginAnimation(TranslateTransform.XProperty, null);
+            offset.BeginAnimation(TranslateTransform.YProperty, null);
+            if (ReferenceEquals(active.Host.RenderTransform, offset))
+            {
+                active.Host.InvalidateProperty(RenderTransformProperty);
+            }
+        }
     }
 
     private void SetActiveContent(object? content)
