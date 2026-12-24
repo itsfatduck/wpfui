@@ -18,6 +18,7 @@
     <Color x:Key="SystemAccentColorSecondary">#003e92</Color>
     <!--  SystemAccentColorDark3 | SystemAccentColorLight3  -->
     <Color x:Key="SystemAccentColorTertiary">#001a68</Color>
+    <Color x:Key="ListBoxItemSelectedBackgroundColor">#4cc2ff</Color>
 
     <SolidColorBrush x:Key="SystemAccentColorBrush" Color="{StaticResource SystemAccentColor}" />
 

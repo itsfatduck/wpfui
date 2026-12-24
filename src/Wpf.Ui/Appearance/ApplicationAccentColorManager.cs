@@ -334,6 +334,7 @@ public static class ApplicationAccentColorManager
         resources["SystemAccentColorPrimary"] = primaryAccent;
         resources["SystemAccentColorSecondary"] = secondaryAccent;
         resources["SystemAccentColorTertiary"] = tertiaryAccent;
+        resources["ListBoxItemSelectedBackgroundColor"] = primaryAccent;
 
         resources["SystemAccentBrush"] = systemAccent.ToBrush();
         resources["SystemFillColorAttentionBrush"] = secondaryAccent.ToBrush();
