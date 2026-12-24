@@ -11,7 +11,6 @@ namespace Wpf.Ui.Controls;
 
 public class SnackbarPresenter : System.Windows.Controls.ContentPresenter
 {
-    private static readonly TimeSpan HideDuration = TimeSpan.FromMilliseconds(300);
     private Presentation? _operation;
     private CancellationTokenSource? _providedSource;
     private bool _unloaded;
@@ -34,10 +33,8 @@ public class SnackbarPresenter : System.Windows.Controls.ContentPresenter
         // effect across invalidations without overwriting a binding on the base property.
         ContentProperty.OverrideMetadata(
             typeof(SnackbarPresenter),
-            new FrameworkPropertyMetadata(
-                null,
-                null,
-                static (d, value) => ((SnackbarPresenter)d)._operation?.Visible ?? value
+            new FrameworkPropertyMetadata(null, null, static (d, value) =>
+                ((SnackbarPresenter)d)._operation?.Visible ?? value
             )
         );
     }
@@ -122,7 +119,7 @@ public class SnackbarPresenter : System.Windows.Controls.ContentPresenter
         }
     }
 
-    private async Task PresentAsync(Snackbar? next)
+    internal async Task PresentAsync(Snackbar? next, Action<Snackbar, CancellationToken>? prepare = null)
     {
         if (_unloaded)
         {
@@ -131,11 +128,11 @@ public class SnackbarPresenter : System.Windows.Controls.ContentPresenter
 
         // Subclasses retain ownership of an injected source. A display owns only its linked token.
         Presentation? previous = _operation;
-        using CancellationTokenSource operation = _providedSource is not null
-            ? CancellationTokenSource.CreateLinkedTokenSource(_providedSource.Token)
-            : previous is { Visible: null } pending
-                ? pending.Source
-                : new CancellationTokenSource();
+        using CancellationTokenSource operation =
+            _providedSource is not null
+                ? CancellationTokenSource.CreateLinkedTokenSource(_providedSource.Token)
+            : previous is { Visible: null } pending ? pending.Source
+            : new CancellationTokenSource();
         CancellationToken token = operation.Token;
         _providedSource = null;
         Snackbar? current = Content;
@@ -159,6 +156,8 @@ public class SnackbarPresenter : System.Windows.Controls.ContentPresenter
                 return;
             }
 
+            prepare?.Invoke(next, token);
+            token.ThrowIfCancellationRequested();
             _operation = (operation, next);
             CoerceValue(ContentProperty);
             token.ThrowIfCancellationRequested();
@@ -185,7 +184,8 @@ public class SnackbarPresenter : System.Windows.Controls.ContentPresenter
     private static Task HideAsync(Snackbar snackbar, CancellationToken token)
     {
         snackbar.SetCurrentValue(Snackbar.IsShownProperty, false);
-        return Task.Delay(HideDuration, token);
+        token.ThrowIfCancellationRequested();
+        return snackbar.WaitForCloseAsync(token);
     }
 
     private void ClearContent()

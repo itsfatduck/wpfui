@@ -3,9 +3,10 @@
 // Copyright (C) Leszek Pomianowski and WPF UI Contributors.
 // All Rights Reserved.
 
-/* TODO: Refactor as popup, detach from the window renderer */
-
 using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
 using Wpf.Ui.Input;
 
 // ReSharper disable once CheckNamespace
@@ -16,6 +17,9 @@ namespace Wpf.Ui.Controls;
 /// </summary>
 public class Snackbar : ContentControl, IAppearanceControl, IIconControl
 {
+    private static readonly TimeSpan CloseDuration = TimeSpan.FromMilliseconds(83);
+    private TaskCompletionSource<bool>? _closing;
+
     /// <summary>Identifies the <see cref="IsCloseButtonEnabled"/> dependency property.</summary>
     public static readonly DependencyProperty IsCloseButtonEnabledProperty = DependencyProperty.Register(
         nameof(IsCloseButtonEnabled),
@@ -144,9 +148,12 @@ public class Snackbar : ContentControl, IAppearanceControl, IIconControl
 
     protected void OnIsShownChanged(DependencyPropertyChangedEventArgs e)
     {
-        bool newValue = (bool)e.NewValue;
+        if (IsLoaded)
+        {
+            UpdateTransition(Motion.GetIsEnabled(this));
+        }
 
-        if (newValue)
+        if ((bool)e.NewValue)
         {
             OnOpened();
         }
@@ -237,6 +244,22 @@ public class Snackbar : ContentControl, IAppearanceControl, IIconControl
         remove => RemoveHandler(ClosedEvent, value);
     }
 
+    static Snackbar()
+    {
+        Motion.IsEnabledProperty.OverrideMetadata(
+            typeof(Snackbar),
+            new FrameworkPropertyMetadata(true, static (d, e) =>
+            {
+                if (e.NewValue is false)
+                {
+                    var bar = (Snackbar)d;
+                    bar.UpdateTransition(false);
+                    bar._closing?.TrySetResult(true);
+                }
+            })
+        );
+    }
+
     /// <summary>
     /// Initializes a new instance of the <see cref="Snackbar"/> class with a specified presenter.
     /// </summary>
@@ -244,11 +267,22 @@ public class Snackbar : ContentControl, IAppearanceControl, IIconControl
     public Snackbar(SnackbarPresenter presenter)
     {
         Presenter = presenter;
+        Loaded += (_, _) => UpdateTransition(Motion.GetIsEnabled(this));
 
         SetValue(TemplateButtonCommandProperty, new RelayCommand<object>(_ => Hide()));
     }
 
     protected SnackbarPresenter Presenter { get; }
+
+    /// <inheritdoc />
+    public override void OnApplyTemplate()
+    {
+        base.OnApplyTemplate();
+        if (IsLoaded)
+        {
+            UpdateTransition(false);
+        }
+    }
 
     /// <summary>
     /// Shows the <see cref="Snackbar"/>
@@ -321,5 +355,75 @@ public class Snackbar : ContentControl, IAppearanceControl, IIconControl
     protected virtual void OnClosed()
     {
         RaiseEvent(new RoutedEventArgs(ClosedEvent, this));
+    }
+
+    internal async Task WaitForCloseAsync(CancellationToken token)
+    {
+        if (!Motion.GetIsEnabled(this) || !Motion.GetIsEnabled(Presenter))
+        {
+            return;
+        }
+
+        var closing = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var timer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = CloseDuration };
+        timer.Tick += (_, _) => closing.TrySetResult(true);
+        using CancellationTokenRegistration registration = token.Register(() =>
+            closing.TrySetCanceled(token)
+        );
+        _closing = closing;
+        try
+        {
+            timer.Start();
+            await closing.Task;
+        }
+        finally
+        {
+            timer.Stop();
+            if (_closing == closing)
+            {
+                _closing = null;
+            }
+        }
+    }
+
+    private void UpdateTransition(bool animate)
+    {
+        if (
+            GetTemplateChild("CardBorderContainer") is not Grid frame
+            || frame.RenderTransform is not TranslateTransform offset
+            || BindingOperations.IsDataBound(frame, RenderTransformProperty)
+            || BindingOperations.IsDataBound(frame, OpacityProperty)
+            || BindingOperations.IsDataBound(offset, TranslateTransform.YProperty)
+        )
+        {
+            return;
+        }
+
+        double opacity = frame.Opacity;
+        double y = offset.Y;
+        if (offset.IsFrozen)
+        {
+            offset = offset.Clone();
+            frame.RenderTransform = offset;
+        }
+
+        frame.BeginAnimation(OpacityProperty, null);
+        offset.BeginAnimation(TranslateTransform.YProperty, null);
+        frame.Opacity = IsShown ? 1 : 0;
+        offset.Y = IsShown ? 0 : 20;
+
+        if (!animate || opacity == frame.Opacity)
+        {
+            return;
+        }
+
+        var fade = new DoubleAnimation(opacity, frame.Opacity, CloseDuration);
+        Motion.Animate(frame, fade, OpacityProperty);
+        TimeSpan duration = IsShown ? TimeSpan.FromMilliseconds(167) : CloseDuration;
+        var slide = new DoubleAnimation(y, offset.Y, duration)
+        {
+            EasingFunction = new CubicEase { EasingMode = IsShown ? EasingMode.EaseOut : EasingMode.EaseIn },
+        };
+        Motion.Animate(offset, slide, TranslateTransform.YProperty);
     }
 }

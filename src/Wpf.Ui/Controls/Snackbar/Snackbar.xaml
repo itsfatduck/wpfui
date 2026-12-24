@@ -28,8 +28,11 @@
                 <ControlTemplate TargetType="{x:Type controls:Snackbar}">
                     <Grid
                         x:Name="CardBorderContainer"
-                        Margin="0,0,0,-200"
+                        IsHitTestVisible="{TemplateBinding IsShown}"
                         Opacity="0">
+                        <Grid.RenderTransform>
+                            <TranslateTransform Y="20" />
+                        </Grid.RenderTransform>
                         <Border
                             x:Name="CardBorder"
                             MinHeight="{TemplateBinding MinHeight}"
@@ -109,7 +112,7 @@
                                     Grid.Column="2"
                                     Margin="12,0,0,0"
                                     Padding="6"
-                                    Appearance="{TemplateBinding Appearance}"
+                                    Appearance="Transparent"
                                     Command="{Binding Path=TemplateButtonCommand, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}"
                                     Foreground="{TemplateBinding Foreground}">
                                     <controls:Button.Icon>
@@ -130,44 +133,6 @@
                         <Trigger Property="IsShown" Value="True">
                             <Setter Property="Focusable" Value="True" />
                             <Setter Property="KeyboardNavigation.IsTabStop" Value="True" />
-                            <Trigger.EnterActions>
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <ThicknessAnimationUsingKeyFrames
-                                            BeginTime="00:00:00"
-                                            Storyboard.TargetName="CardBorderContainer"
-                                            Storyboard.TargetProperty="Margin">
-                                            <SplineThicknessKeyFrame KeyTime="00:00:00" Value="0,0,0,-200" />
-                                            <SplineThicknessKeyFrame KeyTime="00:00:.26" Value="0,0,0,0" />
-                                        </ThicknessAnimationUsingKeyFrames>
-                                        <DoubleAnimation
-                                            Storyboard.TargetName="CardBorderContainer"
-                                            Storyboard.TargetProperty="(Grid.Opacity)"
-                                            From="0"
-                                            To="1"
-                                            Duration="0:0:.26" />
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </Trigger.EnterActions>
-                            <Trigger.ExitActions>
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <ThicknessAnimationUsingKeyFrames
-                                            BeginTime="00:00:00"
-                                            Storyboard.TargetName="CardBorderContainer"
-                                            Storyboard.TargetProperty="Margin">
-                                            <SplineThicknessKeyFrame KeyTime="00:00:00" Value="0,0,0,0" />
-                                            <SplineThicknessKeyFrame KeyTime="00:00:.32" Value="0,0,0,-200" />
-                                        </ThicknessAnimationUsingKeyFrames>
-                                        <DoubleAnimation
-                                            Storyboard.TargetName="CardBorderContainer"
-                                            Storyboard.TargetProperty="(Grid.Opacity)"
-                                            From="1"
-                                            To="0"
-                                            Duration="0:0:.32" />
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </Trigger.ExitActions>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -178,21 +143,7 @@
                 <Setter Property="Background" Value="Transparent" />
             </Trigger>
             <Trigger Property="Appearance" Value="Primary">
-                <Setter Property="Foreground">
-                    <Setter.Value>
-                        <SolidColorBrush Color="{DynamicResource TextOnAccentFillColorPrimary}" />
-                    </Setter.Value>
-                </Setter>
-                <Setter Property="ContentForeground">
-                    <Setter.Value>
-                        <SolidColorBrush Color="{DynamicResource TextOnAccentFillColorSecondary}" />
-                    </Setter.Value>
-                </Setter>
-                <Setter Property="Background">
-                    <Setter.Value>
-                        <SolidColorBrush Color="{DynamicResource SystemAccentColorSecondary}" />
-                    </Setter.Value>
-                </Setter>
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentButtonBackground}" />
             </Trigger>
             <Trigger Property="Appearance" Value="Dark">
                 <Setter Property="Foreground">
@@ -228,73 +179,14 @@
                     </Setter.Value>
                 </Setter>
             </Trigger>
-            <Trigger Property="Appearance" Value="Info">
-                <Setter Property="Foreground">
-                    <Setter.Value>
-                        <SolidColorBrush Color="#FFFFFF" />
-                    </Setter.Value>
-                </Setter>
-                <Setter Property="ContentForeground">
-                    <Setter.Value>
-                        <SolidColorBrush Color="#87FFFFFF" />
-                    </Setter.Value>
-                </Setter>
-                <Setter Property="Background">
-                    <Setter.Value>
-                        <SolidColorBrush Color="{DynamicResource PaletteLightBlueColor}" />
-                    </Setter.Value>
-                </Setter>
-            </Trigger>
             <Trigger Property="Appearance" Value="Danger">
-                <Setter Property="Foreground">
-                    <Setter.Value>
-                        <SolidColorBrush Color="#FFFFFF" />
-                    </Setter.Value>
-                </Setter>
-                <Setter Property="ContentForeground">
-                    <Setter.Value>
-                        <SolidColorBrush Color="#87FFFFFF" />
-                    </Setter.Value>
-                </Setter>
-                <Setter Property="Background">
-                    <Setter.Value>
-                        <SolidColorBrush Color="{DynamicResource PaletteRedColor}" />
-                    </Setter.Value>
-                </Setter>
+                <Setter Property="Background" Value="{DynamicResource InfoBarErrorSeverityBackgroundBrush}" />
             </Trigger>
             <Trigger Property="Appearance" Value="Success">
-                <Setter Property="Foreground">
-                    <Setter.Value>
-                        <SolidColorBrush Color="#FFFFFF" />
-                    </Setter.Value>
-                </Setter>
-                <Setter Property="ContentForeground">
-                    <Setter.Value>
-                        <SolidColorBrush Color="#87FFFFFF" />
-                    </Setter.Value>
-                </Setter>
-                <Setter Property="Background">
-                    <Setter.Value>
-                        <SolidColorBrush Color="{DynamicResource PaletteGreenColor}" />
-                    </Setter.Value>
-                </Setter>
+                <Setter Property="Background" Value="{DynamicResource InfoBarSuccessSeverityBackgroundBrush}" />
             </Trigger>
             <Trigger Property="Appearance" Value="Caution">
-                <Setter Property="Foreground">
-                    <Setter.Value>
-                        <SolidColorBrush Color="#FFFFFF" />
-                    </Setter.Value>
-                </Setter>
-                <Setter Property="ContentForeground">
-                    <Setter.Value>
-                        <SolidColorBrush Color="#87FFFFFF" />
-                    </Setter.Value>
-                </Setter>
-                <Setter Property="Background">
-                    <Setter.Value>
-                        <SolidColorBrush Color="{DynamicResource PaletteOrangeColor}" />
-                    </Setter.Value>
-                </Setter>
+                <Setter Property="Background" Value="{DynamicResource InfoBarWarningSeverityBackgroundBrush}" />
             </Trigger>
         </Style.Triggers>
     </Style>

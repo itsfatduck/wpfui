@@ -46,20 +46,37 @@ public class SnackbarService : ISnackbarService
     {
         if (_presenter is null)
         {
-            throw new InvalidOperationException($"The SnackbarPresenter was never set");
+            throw new InvalidOperationException("The SnackbarPresenter was never set");
+        }
+
+        TimeSpan duration = timeout == TimeSpan.Zero ? DefaultTimeOut : timeout;
+
+        // A presenter override can inspect the request before it calls the base implementation.
+        if (_presenter.GetType() != typeof(SnackbarPresenter))
+        {
+            var messageBar = new Snackbar(_presenter);
+            Populate(messageBar, CancellationToken.None);
+            messageBar.Show(true);
+            return;
         }
 
         _snackbar ??= new Snackbar(_presenter);
+        _ = _presenter.ObserveAsync(_presenter.PresentAsync(_snackbar, Populate));
 
-        _snackbar.SetCurrentValue(Snackbar.TitleProperty, title);
-        _snackbar.SetCurrentValue(System.Windows.Controls.ContentControl.ContentProperty, message);
-        _snackbar.SetCurrentValue(Snackbar.AppearanceProperty, appearance);
-        _snackbar.SetCurrentValue(Snackbar.IconProperty, icon);
-        _snackbar.SetCurrentValue(
-            Snackbar.TimeoutProperty,
-            timeout.TotalSeconds == 0 ? DefaultTimeOut : timeout
-        );
+        void Populate(Snackbar bar, CancellationToken token)
+        {
+            Set(Snackbar.TitleProperty, title);
+            Set(System.Windows.Controls.ContentControl.ContentProperty, message);
+            Set(Snackbar.AppearanceProperty, appearance);
+            Set(Snackbar.IconProperty, icon);
+            Set(Snackbar.TimeoutProperty, duration);
 
-        _snackbar.Show(true);
+            void Set(DependencyProperty property, object? value)
+            {
+                // A binding or property listener can synchronously request another message.
+                token.ThrowIfCancellationRequested();
+                bar.SetCurrentValue(property, value);
+            }
+        }
     }
 }
