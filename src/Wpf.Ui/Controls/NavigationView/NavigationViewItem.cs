@@ -274,9 +274,18 @@ public class NavigationViewItem
                 FrameworkPropertyMetadataOptions.Inherits,
                 static (d, e) =>
                 {
-                    if (d is NavigationViewItem { IsLoaded: true } item)
+                    var item = (NavigationViewItem)d;
+                    if (item.IsLoaded)
                     {
                         item.SetNavigationView(e.NewValue as NavigationView);
+                    }
+                    else if (
+                        e.NewValue is NavigationView parent
+                        && !BindingOperations.IsDataBound(item, IsPaneOpenProperty)
+                    )
+                    {
+                        // The label's visibility affects the first measure, before Loaded can subscribe.
+                        item.SetCurrentValue(IsPaneOpenProperty, parent.IsPaneOpen);
                     }
                 }
             )

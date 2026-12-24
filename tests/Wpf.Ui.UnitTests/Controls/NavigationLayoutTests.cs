@@ -281,8 +281,10 @@ public class NavigationLayoutTests
             };
             window.Content = view;
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-            var back = Assert.IsType<Wpf.Ui.Controls.Button>(view.Template.FindName("PART_BackButton", view));
-            var arrow = Assert.IsType<SymbolIcon>(back.Icon);
+            Wpf.Ui.Controls.Button back = Assert.IsType<Wpf.Ui.Controls.Button>(
+                view.Template.FindName("PART_BackButton", view)
+            );
+            SymbolIcon arrow = Assert.IsType<SymbolIcon>(back.Icon);
             Assert.Equal(SymbolRegular.ArrowLeft48, arrow.Symbol);
             view.FlowDirection = FlowDirection.RightToLeft;
             Assert.Equal(SymbolRegular.ArrowRight48, arrow.Symbol);

@@ -16,6 +16,71 @@ namespace Wpf.Ui.UnitTests.Controls;
 
 public class NavigationItemStateTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task FirstMeasure_UsesThePaneStateBeforeLoaded(bool open) =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            var item = new NavigationViewItem("Home", SymbolRegular.Home24, typeof(Page))
+            {
+                IsPaneOpen = !open,
+            };
+            var footer = new NavigationViewItem { Content = "Settings", IsPaneOpen = !open };
+            var view = new NavigationView
+            {
+                Style = (Style)window.FindResource("DefaultNavigationViewStyle"),
+                IsPaneOpen = open,
+                MenuItems = { item },
+                FooterMenuItems = { footer },
+            };
+
+            view.Measure(new Size(900, 600));
+            Assert.NotNull(VisualTreeHelper.GetParent(item));
+            Assert.NotNull(VisualTreeHelper.GetParent(footer));
+            Assert.False(item.IsLoaded);
+            Assert.Equal(open, item.IsPaneOpen);
+            Assert.Equal(open, footer.IsPaneOpen);
+
+            view.IsPaneOpen = !open;
+            window.Content = view;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal(!open, item.IsPaneOpen);
+            Assert.Equal(!open, footer.IsPaneOpen);
+
+            window.Content = null;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            view.IsPaneOpen = open;
+            Assert.Equal(!open, item.IsPaneOpen);
+            Assert.Equal(!open, footer.IsPaneOpen);
+        });
+
+    [Fact]
+    public Task MeasuringDetachedMenu_DoesNotWriteToAPaneBinding() =>
+        ControlTestWindow.RunAsync(window =>
+        {
+            var source = new NavigationViewItem { IsPaneOpen = false };
+            var item = new NavigationViewItem { Content = "Home" };
+            item.SetBinding(
+                NavigationViewItem.IsPaneOpenProperty,
+                new Binding(nameof(source.IsPaneOpen)) { Source = source, Mode = BindingMode.TwoWay }
+            );
+            var view = new NavigationView
+            {
+                Style = (Style)window.FindResource("DefaultNavigationViewStyle"),
+                IsPaneOpen = true,
+                MenuItems = { item },
+            };
+
+            view.Measure(new Size(900, 600));
+            Assert.NotNull(VisualTreeHelper.GetParent(item));
+
+            Assert.True(BindingOperations.IsDataBound(item, NavigationViewItem.IsPaneOpenProperty));
+            Assert.False(source.IsPaneOpen);
+            Assert.False(item.IsPaneOpen);
+            return Task.CompletedTask;
+        });
+
     [Fact]
     public Task CompactLeft_UsesOnlyTheCurrentTextAndPreservesACallerToolTip() =>
         ControlTestWindow.RunAsync(async window =>
@@ -88,7 +153,7 @@ public class NavigationItemStateTests
             var view = new NavigationView { MenuItems = { item } };
             window.Content = view;
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-            var indicator = Assert.IsType<System.Windows.Shapes.Rectangle>(
+            System.Windows.Shapes.Rectangle indicator = Assert.IsType<System.Windows.Shapes.Rectangle>(
                 item.Template.FindName("PART_SelectionIndicator", item)
             );
 
