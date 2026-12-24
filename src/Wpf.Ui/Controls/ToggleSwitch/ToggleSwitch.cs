@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
+using System.Windows.Data;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 
@@ -168,10 +169,16 @@ public class ToggleSwitch : System.Windows.Controls.Primitives.ToggleButton
                 return;
             }
 
-            double opacity = visible ? 1 : 0;
-            Slide(layer, OpacityProperty, layer.Opacity, opacity);
+            if (!BindingOperations.IsDataBound(layer, OpacityProperty))
+            {
+                Slide(layer, OpacityProperty, layer.Opacity, visible ? 1 : 0);
+            }
 
-            if (layer.RenderTransform is not TranslateTransform position)
+            if (
+                layer.RenderTransform is not TranslateTransform position
+                || BindingOperations.IsDataBound(layer, RenderTransformProperty)
+                || BindingOperations.IsDataBound(position, TranslateTransform.XProperty)
+            )
             {
                 return;
             }
@@ -195,23 +202,16 @@ public class ToggleSwitch : System.Windows.Controls.Primitives.ToggleButton
         {
             if (animate && from != to)
             {
-                AnimationTimeline slide =
-                    property == OpacityProperty
-                        ? new DoubleAnimation(from, to, TimeSpan.FromMilliseconds(83))
-                        : new DoubleAnimationUsingKeyFrames
-                        {
-                            KeyFrames =
-                            {
-                                new DiscreteDoubleKeyFrame(from, TimeSpan.Zero),
-                                new SplineDoubleKeyFrame(
-                                    to,
-                                    TimeSpan.FromMilliseconds(367),
-                                    new KeySpline(0.1, 0.9, 0.2, 1)
-                                ),
-                            },
-                        };
-                slide.Freeze();
-                layer.BeginAnimation(property, slide);
+                // The knob and track lose contrast mid-fade. Swap both halfway along the spline.
+                DoubleKeyFrame end = property == OpacityProperty
+                    ? new DiscreteDoubleKeyFrame(to, TimeSpan.FromMilliseconds(28))
+                    : new SplineDoubleKeyFrame(to, TimeSpan.FromMilliseconds(367), new KeySpline(0.1, 0.9, 0.2, 1));
+                var slide = new DoubleAnimationUsingKeyFrames
+                {
+                    KeyFrames = { new DiscreteDoubleKeyFrame(from, TimeSpan.Zero), end },
+                };
+                layer.SetValue(property, to);
+                Motion.Animate(layer, slide, property);
                 return;
             }
 
