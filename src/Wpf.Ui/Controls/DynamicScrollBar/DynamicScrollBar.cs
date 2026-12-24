@@ -42,6 +42,7 @@ public class DynamicScrollBar : System.Windows.Controls.Primitives.ScrollBar
 
     public DynamicScrollBar()
     {
+        IsMouseCaptureWithinChanged += (_, _) => UpdateInteraction();
         Loaded += (_, _) => UpdateInteraction();
         Unloaded += (_, _) => EndInteraction();
     }
@@ -99,7 +100,7 @@ public class DynamicScrollBar : System.Windows.Controls.Primitives.ScrollBar
         }
 
         _hideTimer?.Stop();
-        if (IsScrolling || IsMouseOver)
+        if (IsScrolling || IsMouseOver || IsMouseCaptureWithin)
         {
             if (!IsInteracted)
             {
