@@ -18,7 +18,8 @@ namespace Wpf.Ui.Controls;
 public class Snackbar : ContentControl, IAppearanceControl, IIconControl
 {
     private static readonly TimeSpan CloseDuration = TimeSpan.FromMilliseconds(83);
-    private TaskCompletionSource<bool>? _closing;
+    private AnimationClock? _fadeOut;
+    private TaskCompletionSource? _closing;
 
     /// <summary>Identifies the <see cref="IsCloseButtonEnabled"/> dependency property.</summary>
     public static readonly DependencyProperty IsCloseButtonEnabledProperty = DependencyProperty.Register(
@@ -254,7 +255,7 @@ public class Snackbar : ContentControl, IAppearanceControl, IIconControl
                 {
                     var bar = (Snackbar)d;
                     bar.UpdateTransition(false);
-                    bar._closing?.TrySetResult(true);
+                    bar._closing?.TrySetResult();
                 }
             })
         );
@@ -268,6 +269,7 @@ public class Snackbar : ContentControl, IAppearanceControl, IIconControl
     {
         Presenter = presenter;
         Loaded += (_, _) => UpdateTransition(Motion.GetIsEnabled(this));
+        Unloaded += (_, _) => FinishFadeOut();
 
         SetValue(TemplateButtonCommandProperty, new RelayCommand<object>(_ => Hide()));
     }
@@ -364,21 +366,25 @@ public class Snackbar : ContentControl, IAppearanceControl, IIconControl
             return;
         }
 
-        var closing = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var timer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = CloseDuration };
-        timer.Tick += (_, _) => closing.TrySetResult(true);
-        using CancellationTokenRegistration registration = token.Register(() =>
-            closing.TrySetCanceled(token)
-        );
+        var closing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using CancellationTokenRegistration registration = token.Register(() => closing.TrySetCanceled(token));
         _closing = closing;
+        DispatcherTimer? timer = null;
         try
         {
-            timer.Start();
+            // A custom template or a request before Loaded can have no clock to wait for.
+            if (_fadeOut is null)
+            {
+                timer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = CloseDuration };
+                timer.Tick += (_, _) => closing.TrySetResult();
+                timer.Start();
+            }
+
             await closing.Task;
         }
         finally
         {
-            timer.Stop();
+            timer?.Stop();
             if (_closing == closing)
             {
                 _closing = null;
@@ -386,8 +392,27 @@ public class Snackbar : ContentControl, IAppearanceControl, IIconControl
         }
     }
 
+    private void FinishFadeOut()
+    {
+        if (_fadeOut is not null)
+        {
+            _fadeOut.Completed -= OnFadeOutCompleted;
+            _fadeOut = null;
+            _closing?.TrySetResult();
+        }
+    }
+
+    private void OnFadeOutCompleted(object? sender, EventArgs e)
+    {
+        if (sender == _fadeOut)
+        {
+            FinishFadeOut();
+        }
+    }
+
     private void UpdateTransition(bool animate)
     {
+        FinishFadeOut();
         if (
             GetTemplateChild("CardBorderContainer") is not Grid frame
             || frame.RenderTransform is not TranslateTransform offset
@@ -418,7 +443,14 @@ public class Snackbar : ContentControl, IAppearanceControl, IIconControl
         }
 
         var fade = new DoubleAnimation(opacity, frame.Opacity, CloseDuration);
-        Motion.Animate(frame, fade, OpacityProperty);
+        AnimationClock clock = Motion.Animate(frame, fade, OpacityProperty);
+        if (!IsShown)
+        {
+            // A Closed handler can remove the animation from the template before the clock finishes.
+            _fadeOut = clock;
+            clock.Completed += OnFadeOutCompleted;
+        }
+
         TimeSpan duration = IsShown ? TimeSpan.FromMilliseconds(167) : CloseDuration;
         var slide = new DoubleAnimation(y, offset.Y, duration)
         {

@@ -88,6 +88,90 @@ public class SnackbarTests
         });
 
     [Fact]
+    public Task Hide_WhenTheFirstFrameIsLate_FinishesTheExitBeforeReplacingTheMessage() =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            Motion.SetIsEnabled(window, false);
+            var presenter = new SnackbarPresenter();
+            window.Content = presenter;
+            var first = new Snackbar(presenter) { Timeout = Timeout.InfiniteTimeSpan };
+            var next = new Snackbar(presenter) { Timeout = Timeout.InfiniteTimeSpan };
+            first.Show();
+            next.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Grid card = Assert.IsType<Grid>(first.Template.FindName("CardBorderContainer", first));
+            Assert.Equal(1, card.Opacity);
+            Motion.SetIsEnabled(window, true);
+
+            Task hide = presenter.HideCurrent();
+
+            // Keep the dispatcher busy past the nominal fade duration, before the first frame.
+            Thread.Sleep(120);
+            await hide;
+
+            Assert.Equal(0, card.Opacity);
+            Assert.Equal(20, card.RenderTransform.Value.OffsetY);
+            Assert.Same(next, presenter.Content);
+            Motion.SetIsEnabled(window, false);
+            await presenter.HideCurrent();
+        });
+
+    [Fact]
+    public Task Hide_WhenClosedRemovesTheFade_StillAdvancesTheQueue() =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            Motion.SetIsEnabled(window, false);
+            var presenter = new SnackbarPresenter();
+            window.Content = presenter;
+            var first = new Snackbar(presenter) { Timeout = Timeout.InfiniteTimeSpan };
+            var next = new Snackbar(presenter) { Timeout = Timeout.InfiniteTimeSpan };
+            first.Show();
+            next.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Grid card = Assert.IsType<Grid>(first.Template.FindName("CardBorderContainer", first));
+            first.Closed += (_, _) => card.BeginAnimation(UIElement.OpacityProperty, null);
+            Motion.SetIsEnabled(window, true);
+
+            Task hide = presenter.HideCurrent();
+            GC.Collect();
+            await hide.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+            Assert.Same(next, presenter.Content);
+            Assert.True(next.IsShown);
+            Motion.SetIsEnabled(window, false);
+            await presenter.HideCurrent();
+        });
+
+    [Fact]
+    public Task Replacement_DuringExitSurvivesRetemplatingAndAnotherHide() =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            Motion.SetIsEnabled(window, false);
+            var presenter = new SnackbarPresenter();
+            window.Content = presenter;
+            var first = new Snackbar(presenter) { Timeout = Timeout.InfiniteTimeSpan };
+            var next = new Snackbar(presenter) { Timeout = Timeout.InfiniteTimeSpan };
+            var closed = 0;
+            first.Closed += (_, _) => closed++;
+            first.Show();
+            next.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Motion.SetIsEnabled(window, true);
+
+            Task hide = presenter.HideCurrent();
+            Task again = presenter.HideCurrent();
+            first.Template = new ControlTemplate(typeof(Snackbar));
+            first.ApplyTemplate();
+            await Task.WhenAll(hide, again);
+
+            Assert.Equal(1, closed);
+            Assert.Same(next, presenter.Content);
+            Assert.True(next.IsShown);
+            Motion.SetIsEnabled(window, false);
+            await presenter.HideCurrent();
+        });
+
+    [Fact]
     public Task ChangingMotion_DoesNotReplaceBoundTemplateValues() =>
         ControlTestWindow.RunAsync(async window =>
         {

@@ -29,7 +29,7 @@ public static class Motion
     public static void SetIsEnabled(DependencyObject element, bool value) =>
         element.SetValue(IsEnabledProperty, value);
 
-    internal static void Animate(
+    internal static AnimationClock Animate(
         IAnimatable target,
         DoubleAnimationBase animation,
         params ReadOnlySpan<DependencyProperty> properties
@@ -48,5 +48,7 @@ public static class Motion
             controller.SeekAlignedToLastTick(TimeSpan.Zero, TimeSeekOrigin.BeginTime);
             controller.Begin();
         }
+
+        return clock;
     }
 }
