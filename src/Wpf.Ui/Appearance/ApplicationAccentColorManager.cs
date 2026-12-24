@@ -264,6 +264,39 @@ public static class ApplicationAccentColorManager
             return;
         }
 
+        Apply(
+            UiApplication.Current.Resources,
+            applicationTheme,
+            systemAccent,
+            primaryAccent,
+            secondaryAccent,
+            tertiaryAccent
+        );
+    }
+
+    /// <summary>
+    /// Applies accent colors to a resource dictionary independently of the current application.
+    /// </summary>
+    /// <param name="resources">The dictionary to update.</param>
+    /// <param name="applicationTheme">The theme that determines the default accent fill.</param>
+    /// <param name="systemAccent">The base accent color.</param>
+    /// <param name="primaryAccent">The primary accent color.</param>
+    /// <param name="secondaryAccent">The secondary accent color.</param>
+    /// <param name="tertiaryAccent">The tertiary accent color.</param>
+    public static void Apply(
+        ResourceDictionary resources,
+        ApplicationTheme applicationTheme,
+        Color systemAccent,
+        Color primaryAccent,
+        Color secondaryAccent,
+        Color tertiaryAccent
+    )
+    {
+        if (resources is null)
+        {
+            throw new ArgumentNullException(nameof(resources));
+        }
+
         System.Diagnostics.Debug.WriteLine("INFO | SystemAccentColor: " + systemAccent, "Wpf.Ui.Accent");
         System.Diagnostics.Debug.WriteLine(
             "INFO | SystemAccentColorPrimary: " + primaryAccent,
@@ -281,104 +314,53 @@ public static class ApplicationAccentColorManager
         if (secondaryAccent.GetBrightness() > BackgroundBrightnessThresholdValue)
         {
             System.Diagnostics.Debug.WriteLine("INFO | Text on accent is DARK", "Wpf.Ui.Accent");
-            UiApplication.Current.Resources["TextOnAccentFillColorPrimary"] = Color.FromArgb(
-                0xFF,
-                0x00,
-                0x00,
-                0x00
-            );
-            UiApplication.Current.Resources["TextOnAccentFillColorSecondary"] = Color.FromArgb(
-                0x80,
-                0x00,
-                0x00,
-                0x00
-            );
-            UiApplication.Current.Resources["TextOnAccentFillColorDisabled"] = Color.FromArgb(
-                0x77,
-                0x00,
-                0x00,
-                0x00
-            );
-            UiApplication.Current.Resources["TextOnAccentFillColorSelectedText"] = Color.FromArgb(
-                0x00,
-                0x00,
-                0x00,
-                0x00
-            );
-            UiApplication.Current.Resources["AccentTextFillColorDisabled"] = Color.FromArgb(
-                0x5D,
-                0x00,
-                0x00,
-                0x00
-            );
+            resources["TextOnAccentFillColorPrimary"] = Color.FromArgb(0xFF, 0x00, 0x00, 0x00);
+            resources["TextOnAccentFillColorSecondary"] = Color.FromArgb(0x80, 0x00, 0x00, 0x00);
+            resources["TextOnAccentFillColorDisabled"] = Color.FromArgb(0x77, 0x00, 0x00, 0x00);
+            resources["TextOnAccentFillColorSelectedText"] = Color.FromArgb(0x00, 0x00, 0x00, 0x00);
+            resources["AccentTextFillColorDisabled"] = Color.FromArgb(0x5D, 0x00, 0x00, 0x00);
         }
         else
         {
             System.Diagnostics.Debug.WriteLine("INFO | Text on accent is LIGHT", "Wpf.Ui.Accent");
-            UiApplication.Current.Resources["TextOnAccentFillColorPrimary"] = Color.FromArgb(
-                0xFF,
-                0xFF,
-                0xFF,
-                0xFF
-            );
-            UiApplication.Current.Resources["TextOnAccentFillColorSecondary"] = Color.FromArgb(
-                0x80,
-                0xFF,
-                0xFF,
-                0xFF
-            );
-            UiApplication.Current.Resources["TextOnAccentFillColorDisabled"] = Color.FromArgb(
-                0x87,
-                0xFF,
-                0xFF,
-                0xFF
-            );
-            UiApplication.Current.Resources["TextOnAccentFillColorSelectedText"] = Color.FromArgb(
-                0xFF,
-                0xFF,
-                0xFF,
-                0xFF
-            );
-            UiApplication.Current.Resources["AccentTextFillColorDisabled"] = Color.FromArgb(
-                0x5D,
-                0xFF,
-                0xFF,
-                0xFF
-            );
+            resources["TextOnAccentFillColorPrimary"] = Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF);
+            resources["TextOnAccentFillColorSecondary"] = Color.FromArgb(0x80, 0xFF, 0xFF, 0xFF);
+            resources["TextOnAccentFillColorDisabled"] = Color.FromArgb(0x87, 0xFF, 0xFF, 0xFF);
+            resources["TextOnAccentFillColorSelectedText"] = Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF);
+            resources["AccentTextFillColorDisabled"] = Color.FromArgb(0x5D, 0xFF, 0xFF, 0xFF);
         }
 
-        UiApplication.Current.Resources["SystemAccentColor"] = systemAccent;
-        UiApplication.Current.Resources["SystemAccentColorPrimary"] = primaryAccent;
-        UiApplication.Current.Resources["SystemAccentColorSecondary"] = secondaryAccent;
-        UiApplication.Current.Resources["SystemAccentColorTertiary"] = tertiaryAccent;
+        resources["SystemAccentColor"] = systemAccent;
+        resources["SystemAccentColorPrimary"] = primaryAccent;
+        resources["SystemAccentColorSecondary"] = secondaryAccent;
+        resources["SystemAccentColorTertiary"] = tertiaryAccent;
 
-        UiApplication.Current.Resources["SystemAccentBrush"] = systemAccent.ToBrush();
-        UiApplication.Current.Resources["SystemFillColorAttentionBrush"] = secondaryAccent.ToBrush();
+        resources["SystemAccentBrush"] = systemAccent.ToBrush();
+        resources["SystemFillColorAttentionBrush"] = secondaryAccent.ToBrush();
 
-        UiApplication.Current.Resources["AccentTextFillColorPrimaryBrush"] = secondaryAccent.ToBrush();
-        UiApplication.Current.Resources["AccentTextFillColorSecondaryBrush"] = tertiaryAccent.ToBrush();
-        UiApplication.Current.Resources["AccentTextFillColorTertiaryBrush"] = primaryAccent.ToBrush();
+        resources["AccentTextFillColorPrimaryBrush"] = secondaryAccent.ToBrush();
+        resources["AccentTextFillColorSecondaryBrush"] = tertiaryAccent.ToBrush();
+        resources["AccentTextFillColorTertiaryBrush"] = primaryAccent.ToBrush();
 
-        UiApplication.Current.Resources["AccentFillColorSelectedTextBackgroundBrush"] =
-            systemAccent.ToBrush();
+        resources["AccentFillColorSelectedTextBackgroundBrush"] = systemAccent.ToBrush();
 
         Color themeAccent = applicationTheme == ApplicationTheme.Dark ? secondaryAccent : primaryAccent;
-        UiApplication.Current.Resources["AccentFillColorDefault"] = themeAccent;
-        UiApplication.Current.Resources["AccentFillColorDefaultBrush"] = themeAccent.ToBrush();
-        UiApplication.Current.Resources["AccentFillColorSecondary"] = Color.FromArgb(
+        resources["AccentFillColorDefault"] = themeAccent;
+        resources["AccentFillColorDefaultBrush"] = themeAccent.ToBrush();
+        resources["AccentFillColorSecondary"] = Color.FromArgb(
             229,
             themeAccent.R,
             themeAccent.G,
             themeAccent.B
         ); // 229 = 0.9 * 255
-        UiApplication.Current.Resources["AccentFillColorSecondaryBrush"] = themeAccent.ToBrush(0.9);
-        UiApplication.Current.Resources["AccentFillColorTertiary"] = Color.FromArgb(
+        resources["AccentFillColorSecondaryBrush"] = themeAccent.ToBrush(0.9);
+        resources["AccentFillColorTertiary"] = Color.FromArgb(
             204,
             themeAccent.R,
             themeAccent.G,
             themeAccent.B
         ); // 204 = 0.8 * 255
-        UiApplication.Current.Resources["AccentFillColorTertiaryBrush"] = themeAccent.ToBrush(0.8);
+        resources["AccentFillColorTertiaryBrush"] = themeAccent.ToBrush(0.8);
     }
 
     /// <summary>

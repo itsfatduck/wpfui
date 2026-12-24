@@ -88,10 +88,11 @@ public class UiApplication
                         Wpf.Ui.Appearance.ApplicationAccentColorManager.ApplySystemAccent();
                     }
 
-                    var themesDictionary = new Markup.ThemesDictionary();
-                    var controlsDictionary = new Markup.ControlsDictionary();
-                    _resources.MergedDictionaries.Add(themesDictionary);
-                    _resources.MergedDictionaries.Add(controlsDictionary);
+                    if (_application is null)
+                    {
+                        _resources.MergedDictionaries.Add(new Markup.ThemesDictionary());
+                        _resources.MergedDictionaries.Add(new Markup.ControlsDictionary());
+                    }
                 }
                 catch (Exception exception)
                 {

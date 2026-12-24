@@ -48,13 +48,36 @@ public static class ApplicationThemeManager
     /// Gets a value that indicates whether the application is currently using the high contrast theme.
     /// </summary>
     /// <returns><see langword="true"/> if application uses high contrast theme.</returns>
-    public static bool IsHighContrast() => _cachedApplicationTheme == ApplicationTheme.HighContrast;
+    public static bool IsHighContrast() => GetAppTheme() == ApplicationTheme.HighContrast;
 
     /// <summary>
     /// Gets a value that indicates whether the Windows is currently using the high contrast theme.
     /// </summary>
     /// <returns><see langword="true"/> if system uses high contrast theme.</returns>
     public static bool IsSystemHighContrast() => SystemThemeManager.HighContrast;
+
+    internal static Uri GetThemeDictionaryUri(ApplicationTheme theme)
+    {
+        if (theme == ApplicationTheme.HighContrast)
+        {
+            SystemThemeManager.UpdateSystemThemeCache();
+        }
+
+        string name = theme switch
+        {
+            ApplicationTheme.Dark => "Dark",
+            ApplicationTheme.HighContrast => GetSystemTheme() switch
+            {
+                SystemTheme.HC1 => "HC1",
+                SystemTheme.HC2 => "HC2",
+                SystemTheme.HCBlack => "HCBlack",
+                _ => "HCWhite",
+            },
+            _ => "Light",
+        };
+
+        return new Uri($"{ThemesDictionaryPath}{name}.xaml", UriKind.Absolute);
+    }
 
     /// <summary>
     /// Changes the current application theme.
@@ -83,33 +106,11 @@ public static class ApplicationThemeManager
         }
 
         ResourceDictionaryManager appDictionaries = new(LibraryNamespace);
-
-        string themeDictionaryName = "Light";
-
-        switch (applicationTheme)
-        {
-            case ApplicationTheme.Dark:
-                themeDictionaryName = "Dark";
-                break;
-            case ApplicationTheme.HighContrast:
-                themeDictionaryName = ApplicationThemeManager.GetSystemTheme() switch
-                {
-                    SystemTheme.HC1 => "HC1",
-                    SystemTheme.HC2 => "HC2",
-                    SystemTheme.HCBlack => "HCBlack",
-                    SystemTheme.HCWhite => "HCWhite",
-                    _ => "HCWhite",
-                };
-                break;
-        }
-
-        bool isUpdated = appDictionaries.UpdateDictionary(
-            "theme",
-            new Uri(ThemesDictionaryPath + themeDictionaryName + ".xaml", UriKind.Absolute)
-        );
+        Uri themeDictionaryUri = GetThemeDictionaryUri(applicationTheme);
+        bool isUpdated = appDictionaries.UpdateDictionary("theme", themeDictionaryUri);
 
         System.Diagnostics.Debug.WriteLine(
-            $"INFO | {typeof(ApplicationThemeManager)} tries to update theme to {themeDictionaryName} ({applicationTheme}): {isUpdated}",
+            $"INFO | {typeof(ApplicationThemeManager)} tries to update theme to {themeDictionaryUri} ({applicationTheme}): {isUpdated}",
             nameof(ApplicationThemeManager)
         );
 
@@ -118,7 +119,10 @@ public static class ApplicationThemeManager
             return;
         }
 
-        SystemThemeManager.UpdateSystemThemeCache();
+        if (applicationTheme != ApplicationTheme.HighContrast)
+        {
+            SystemThemeManager.UpdateSystemThemeCache();
+        }
 
         _cachedApplicationTheme = applicationTheme;
 
@@ -287,26 +291,18 @@ public static class ApplicationThemeManager
         ResourceDictionaryManager appDictionaries = new(LibraryNamespace);
         ResourceDictionary? themeDictionary = appDictionaries.GetDictionary("theme");
 
-        if (themeDictionary == null)
+        if (themeDictionary?.Source is not { } source)
         {
             return;
         }
 
-        string themeUri = themeDictionary.Source.ToString();
-
-        if (themeUri.Contains("light", StringComparison.OrdinalIgnoreCase))
+        string name = System.IO.Path.GetFileNameWithoutExtension(source.OriginalString);
+        _cachedApplicationTheme = name.ToUpperInvariant() switch
         {
-            _cachedApplicationTheme = ApplicationTheme.Light;
-        }
-
-        if (themeUri.Contains("dark", StringComparison.OrdinalIgnoreCase))
-        {
-            _cachedApplicationTheme = ApplicationTheme.Dark;
-        }
-
-        if (themeUri.Contains("highcontrast", StringComparison.OrdinalIgnoreCase))
-        {
-            _cachedApplicationTheme = ApplicationTheme.HighContrast;
-        }
+            "LIGHT" => ApplicationTheme.Light,
+            "DARK" => ApplicationTheme.Dark,
+            "HC1" or "HC2" or "HCBLACK" or "HCWHITE" or "HIGHCONTRAST" => ApplicationTheme.HighContrast,
+            _ => ApplicationTheme.Unknown,
+        };
     }
 }

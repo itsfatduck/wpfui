@@ -11,6 +11,22 @@ namespace Wpf.Ui.UnitTests.Controls;
 public class ThemesDictionaryTests
 {
     [Fact]
+    public Task HighContrast_LoadsTheSystemPaletteOrDefaultsToDesert() =>
+        ControlTestWindow.RunAsync(_ =>
+        {
+            SystemTheme theme = ApplicationThemeManager.GetSystemTheme();
+            SystemTheme expected = theme is SystemTheme.HC1 or SystemTheme.HC2 or SystemTheme.HCBlack
+                ? theme
+                : SystemTheme.HCWhite;
+
+            var dictionary = new ThemesDictionary { Theme = ApplicationTheme.HighContrast };
+
+            Assert.EndsWith($"/{expected}.xaml", dictionary.Source.OriginalString);
+            Assert.True(dictionary.Contains("SystemColorHighlightColorBrush"));
+            return Task.CompletedTask;
+        });
+
+    [Fact]
     public Task SettingTheSameTheme_PreservesLocalResourcesUntilTheThemeChanges() =>
         ControlTestWindow.RunAsync(_ =>
         {

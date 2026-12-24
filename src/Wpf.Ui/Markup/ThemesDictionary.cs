@@ -43,16 +43,9 @@ public class ThemesDictionary : ResourceDictionary
         SetSourceBasedOnSelectedTheme(ApplicationTheme.Light);
     }
 
-    private void SetSourceBasedOnSelectedTheme(ApplicationTheme? selectedApplicationTheme)
+    private void SetSourceBasedOnSelectedTheme(ApplicationTheme theme)
     {
-        var themeName = selectedApplicationTheme switch
-        {
-            ApplicationTheme.Dark => "Dark",
-            ApplicationTheme.HighContrast => "HighContrast",
-            _ => "Light",
-        };
-
-        var source = new Uri($"{ApplicationThemeManager.ThemesDictionaryPath}{themeName}.xaml", UriKind.Absolute);
+        Uri source = ApplicationThemeManager.GetThemeDictionaryUri(theme);
         if (Source != source)
         {
             Source = source;
