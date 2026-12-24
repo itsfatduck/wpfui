@@ -1,0 +1,182 @@
+// This Source Code Form is subject to the terms of the MIT License.
+// If a copy of the MIT was not distributed with this file, You can obtain one at https://opensource.org/licenses/MIT.
+// Copyright (C) Leszek Pomianowski and WPF UI Contributors.
+// All Rights Reserved.
+
+using System.Runtime.InteropServices;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Shell;
+using System.Windows.Threading;
+using Wpf.Ui.Controls;
+
+namespace Wpf.Ui.UnitTests.Controls;
+
+public partial class TitleBarTests
+{
+    private const int WmNcHitTest = 0x0084;
+    private const int HtClient = 1;
+    private const int HtRight = 11;
+    private const int HtTop = 12;
+    private const int HtTopRight = 14;
+    private const int HtClose = 20;
+
+    [Fact]
+    public Task HitTest_ResizeCornerClearsCloseHover() =>
+        WithTitleBar(
+            (window, _, close) =>
+            {
+                Assert.Equal(HtClose, HitTest(window, 20, 16));
+                Assert.True(close.IsHovered);
+                Assert.Equal(HtTopRight, HitTest(window, 1, 1));
+                Assert.False(close.IsHovered);
+                Assert.Equal(HtClose, HitTest(window, 20, 16));
+            }
+        );
+
+    [Fact]
+    public Task HitTest_DisabledButtonClearsHoverAndStopsNonClientClicks() =>
+        WithTitleBar(
+            (window, bar, close) =>
+            {
+                Assert.Equal(HtClose, HitTest(window, 20, 16));
+                Assert.True(close.IsHovered);
+                close.IsEnabled = false;
+                Assert.False(close.IsHovered);
+                Assert.Equal(HtClient, HitTest(window, 20, 16));
+                Assert.False(close.IsHovered);
+                close.InvokeClick();
+                close.IsEnabled = true;
+                Assert.Equal(HtClose, HitTest(window, 20, 16));
+
+                TitleBarButton maximize = Assert.IsType<TitleBarButton>(
+                    bar.Template.FindName("PART_MaximizeButton", bar)
+                );
+                maximize.IsEnabled = false;
+                Point corner = window.PointToScreen(new Point(window.ActualWidth, 0));
+                Point middle = maximize.PointToScreen(
+                    new Point(maximize.ActualWidth / 2, maximize.ActualHeight / 2)
+                );
+                Assert.Equal(
+                    HtClient,
+                    HitTest(window, (int)(corner.X - middle.X), (int)(middle.Y - corner.Y))
+                );
+                Assert.False(close.IsHovered);
+                Assert.False(maximize.IsHovered);
+            }
+        );
+
+    [Fact]
+    public Task HitTest_UsesCurrentResizeBorderOnEachEdgeAtWindowDpi() =>
+        WithTitleBar(
+            (window, _, _) =>
+            {
+                WindowChrome chrome = WindowChrome.GetWindowChrome(window);
+                DpiScale dpi = VisualTreeHelper.GetDpi(window);
+                int right = (int)Math.Ceiling(6 * dpi.DpiScaleX);
+                int top = (int)Math.Ceiling(7 * dpi.DpiScaleY);
+
+                chrome.ResizeBorderThickness = new Thickness(0, 7, 0, 0);
+                Assert.Equal(HtTop, HitTest(window, 1, top - 1));
+                Assert.Equal(HtClose, HitTest(window, 1, top));
+
+                chrome.ResizeBorderThickness = new Thickness(0, 0, 6, 0);
+                Assert.Equal(HtRight, HitTest(window, right, 1));
+                Assert.Equal(HtClose, HitTest(window, right + 1, 1));
+
+                chrome.ResizeBorderThickness = default;
+                Assert.Equal(HtClose, HitTest(window, 1, 1));
+            }
+        );
+
+    [Fact]
+    public Task HitTest_ResizeCornerHonorsWndProcOverride() =>
+        WithTitleBar(
+            (window, bar, close) =>
+            {
+                int calls = 0;
+                bar.WndProcInvoked += (_, args) =>
+                {
+                    if (args.Message == WmNcHitTest)
+                    {
+                        calls++;
+                        args.Handled = true;
+                        args.ReturnValue = HtClient;
+                    }
+                };
+
+                Assert.Equal(HtClient, HitTest(window, 1, 1));
+                Assert.Equal(1, calls);
+                Assert.False(close.IsHovered);
+            }
+        );
+
+    [Theory]
+    [InlineData(ResizeMode.NoResize, WindowState.Normal)]
+    [InlineData(ResizeMode.CanMinimize, WindowState.Normal)]
+    [InlineData(ResizeMode.CanResize, WindowState.Maximized)]
+    public Task HitTest_NonResizableWindowKeepsCloseButton(ResizeMode mode, WindowState state) =>
+        WithTitleBar(
+            (window, _, close) =>
+            {
+                Assert.NotInRange(HitTest(window, 1, 1), 10, 17);
+                Assert.Equal(HtClose, HitTest(window, 20, 16));
+                Assert.True(close.IsHovered);
+            },
+            mode,
+            state
+        );
+
+    private static Task WithTitleBar(
+        Action<FluentWindow, TitleBar, TitleBarButton> verify,
+        ResizeMode mode = ResizeMode.CanResize,
+        WindowState state = WindowState.Normal
+    ) =>
+        ControlTestWindow.RunAsync(async owner =>
+        {
+            var bar = new TitleBar();
+            var window = new FluentWindow
+            {
+                Owner = owner,
+                Width = 640,
+                Height = 320,
+                Opacity = 0,
+                ShowActivated = false,
+                ShowInTaskbar = false,
+                ExtendsContentIntoTitleBar = true,
+                ResizeMode = mode,
+                Content = bar,
+            };
+            window.Resources.MergedDictionaries.Add(owner.Resources);
+            try
+            {
+                window.Show();
+                window.WindowState = state;
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                TitleBarButton close = Assert.IsType<TitleBarButton>(
+                    bar.Template.FindName("PART_CloseButton", bar)
+                );
+                verify(window, bar, close);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+    private static int HitTest(Window window, int fromRight, int fromTop)
+    {
+        Point corner = window.PointToScreen(new Point(window.ActualWidth, 0));
+        int x = (int)Math.Round(corner.X) - fromRight;
+        int y = (int)Math.Round(corner.Y) + fromTop;
+        nint handle = new WindowInteropHelper(window).Handle;
+        return (int)NativeMethods.SendMessage(handle, WmNcHitTest, 0, (y << 16) | (x & 0xffff));
+    }
+
+    private static partial class NativeMethods
+    {
+        [LibraryImport("user32.dll", EntryPoint = "SendMessageW")]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        internal static partial nint SendMessage(nint hwnd, int message, nint wParam, nint lParam);
+    }
+}

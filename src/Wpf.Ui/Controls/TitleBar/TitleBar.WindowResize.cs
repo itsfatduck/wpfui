@@ -16,7 +16,7 @@ namespace Wpf.Ui.Controls;
 /// </summary>
 public partial class TitleBar
 {
-    private (int X, int Y)? _borderPixels;
+    private DpiScale? _windowDpi;
 
     private IntPtr GetWindowBorderHitTestResult(IntPtr hwnd, IntPtr lParam)
     {
@@ -29,28 +29,31 @@ public partial class TitleBar
             return (IntPtr)PInvoke.HTNOWHERE;
         }
 
-        (int borderX, int borderY) = _borderPixels ??= GetBorderPixels(window);
+        // WindowChrome uses DIPs. Non-client messages use screen pixels.
+        Thickness border = WindowChrome.GetWindowChrome(window)?.ResizeBorderThickness
+            ?? SystemParameters.WindowResizeBorderThickness;
+        DpiScale dpi = _windowDpi ??= VisualTreeHelper.GetDpi(window);
         long position = lParam.ToInt64();
         int x = unchecked((short)position);
         int y = unchecked((short)(position >> 16));
 
         Edge hit = Edge.None;
-        if (x < windowRect.left + borderX)
+        if (x < windowRect.left + Math.Ceiling(border.Left * dpi.DpiScaleX))
         {
             hit |= Edge.Left;
         }
 
-        if (x >= windowRect.right - borderX)
+        if (x >= windowRect.right - Math.Ceiling(border.Right * dpi.DpiScaleX))
         {
             hit |= Edge.Right;
         }
 
-        if (y < windowRect.top + borderY)
+        if (y < windowRect.top + Math.Ceiling(border.Top * dpi.DpiScaleY))
         {
             hit |= Edge.Top;
         }
 
-        if (y >= windowRect.bottom - borderY)
+        if (y >= windowRect.bottom - Math.Ceiling(border.Bottom * dpi.DpiScaleY))
         {
             hit |= Edge.Bottom;
         }
@@ -67,23 +70,5 @@ public partial class TitleBar
             Edge.Right => (IntPtr)PInvoke.HTRIGHT,
             _ => (IntPtr)PInvoke.HTNOWHERE,
         };
-    }
-
-    private static (int X, int Y) GetBorderPixels(Window window)
-    {
-        // WindowChrome and SystemParameters use DIPs. WM_NCHITTEST uses screen pixels.
-        Thickness border =
-            WindowChrome.GetWindowChrome(window)?.ResizeBorderThickness
-            ?? SystemParameters.WindowResizeBorderThickness;
-        DpiScale dpi = VisualTreeHelper.GetDpi(window);
-        double width = Math.Max(border.Left, border.Right) * dpi.DpiScaleX;
-        double height = Math.Max(border.Top, border.Bottom) * dpi.DpiScaleY;
-
-        return (Math.Max(2, (int)Math.Ceiling(width)), Math.Max(2, (int)Math.Ceiling(height)));
-    }
-
-    private void OnSystemParametersChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        _borderPixels = null;
     }
 }

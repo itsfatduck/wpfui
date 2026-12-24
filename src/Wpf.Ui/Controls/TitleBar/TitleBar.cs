@@ -463,7 +463,6 @@ public partial class TitleBar : System.Windows.Controls.Control, IThemeControl
         _currentWindow = window;
         window.StateChanged += OnParentWindowStateChanged;
         Appearance.ApplicationThemeManager.Changed += OnThemeChanged;
-        SystemParameters.StaticPropertyChanged += OnSystemParametersChanged;
         SetCurrentValue(ApplicationThemeProperty, Appearance.ApplicationThemeManager.GetAppTheme());
         SetCurrentValue(IsMaximizedProperty, window.WindowState == WindowState.Maximized);
 
@@ -480,13 +479,12 @@ public partial class TitleBar : System.Windows.Controls.Control, IThemeControl
         }
 
         _windowSource = null;
-        _borderPixels = null;
+        _windowDpi = null;
         if (_currentWindow is not null)
         {
             _currentWindow.StateChanged -= OnParentWindowStateChanged;
             _currentWindow = null;
             Appearance.ApplicationThemeManager.Changed -= OnThemeChanged;
-            SystemParameters.StaticPropertyChanged -= OnSystemParametersChanged;
         }
     }
 
@@ -494,7 +492,7 @@ public partial class TitleBar : System.Windows.Controls.Control, IThemeControl
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
     {
         base.OnDpiChanged(oldDpi, newDpi);
-        _borderPixels = null;
+        _windowDpi = newDpi;
     }
 
     /// <inheritdoc />
@@ -640,25 +638,29 @@ public partial class TitleBar : System.Windows.Controls.Control, IThemeControl
             return IntPtr.Zero;
         }
 
+        IntPtr htResult =
+            message == PInvoke.WM_NCMOUSELEAVE
+                ? (IntPtr)PInvoke.HTNOWHERE
+                : GetWindowBorderHitTestResult(hwnd, lParam);
+
         foreach (TitleBarButton? button in _buttons)
         {
-            // Check if button is null to avoid potential NullReferenceException if OnApplyTemplate hasn't been called yet, e.g. when TitleBar has Visibility == Collapsed.
+            if (htResult != (IntPtr)PInvoke.HTNOWHERE)
+            {
+                button?.RemoveHover();
+                continue;
+            }
+
             if (button is null || !button.ReactToHwndHook(message, lParam, out IntPtr returnIntPtr))
             {
                 continue;
             }
 
-            // Fix for when sometimes, button hover backgrounds aren't cleared correctly, causing multiple buttons to appear as if hovered.
-            foreach (TitleBarButton? anotherButton in _buttons)
+            foreach (TitleBarButton? other in _buttons)
             {
-                if (anotherButton is null || anotherButton == button)
+                if (other != button)
                 {
-                    continue;
-                }
-
-                if (anotherButton.IsHovered && button.IsHovered)
-                {
-                    anotherButton.RemoveHover();
+                    other?.RemoveHover();
                 }
             }
 
@@ -667,7 +669,6 @@ public partial class TitleBar : System.Windows.Controls.Control, IThemeControl
         }
 
         bool isMouseOverHeaderContent = false;
-        IntPtr htResult = (IntPtr)PInvoke.HTNOWHERE;
 
         if (message == PInvoke.WM_NCHITTEST)
         {
@@ -686,8 +687,6 @@ public partial class TitleBar : System.Windows.Controls.Control, IThemeControl
                     || (headerCenterUIElement?.IsMouseOverElement(lParam) ?? false)
                     || (headerRightUiElement?.IsMouseOverElement(lParam) ?? false);
             }
-
-            htResult = GetWindowBorderHitTestResult(hwnd, lParam);
         }
 
         var e = new HwndProcEventArgs(hwnd, msg, wParam, lParam, isMouseOverHeaderContent);
@@ -701,14 +700,14 @@ public partial class TitleBar : System.Windows.Controls.Control, IThemeControl
 
         switch (message)
         {
+            case PInvoke.WM_NCHITTEST when htResult != (IntPtr)PInvoke.HTNOWHERE:
+                handled = true;
+                return htResult;
             case PInvoke.WM_NCHITTEST
                 when CloseWindowByDoubleClickOnIcon && _icon?.IsMouseOverElement(lParam) == true:
                 // Ideally, clicking on the icon should open the system menu, but when the system menu is opened manually, double-clicking on the icon does not close the window
                 handled = true;
                 return (IntPtr)PInvoke.HTSYSMENU;
-            case PInvoke.WM_NCHITTEST when htResult != (IntPtr)PInvoke.HTNOWHERE:
-                handled = true;
-                return htResult;
             case PInvoke.WM_NCHITTEST when this.IsMouseOverElement(lParam) && !isMouseOverHeaderContent:
                 handled = true;
                 return (IntPtr)PInvoke.HTCAPTION;

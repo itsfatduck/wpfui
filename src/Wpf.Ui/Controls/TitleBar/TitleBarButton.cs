@@ -95,6 +95,16 @@ public class TitleBarButton : Wpf.Ui.Controls.Button
     {
         Loaded += TitleBarButton_Loaded;
         Unloaded += TitleBarButton_Unloaded;
+        IsEnabledChanged += OnAvailabilityChanged;
+        IsVisibleChanged += OnAvailabilityChanged;
+    }
+
+    private void OnAvailabilityChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is false)
+        {
+            RemoveHover();
+        }
     }
 
     private void TitleBarButton_Unloaded(object sender, RoutedEventArgs e)
@@ -144,6 +154,7 @@ public class TitleBarButton : Wpf.Ui.Controls.Button
     /// </summary>
     public void RemoveHover()
     {
+        _isClickedDown = false;
         if (!IsHovered)
         {
             return;
@@ -153,7 +164,6 @@ public class TitleBarButton : Wpf.Ui.Controls.Button
         SetCurrentValue(RenderButtonsForegroundProperty, ButtonsForeground);
 
         IsHovered = false;
-        _isClickedDown = false;
     }
 
     /// <summary>
@@ -161,27 +171,37 @@ public class TitleBarButton : Wpf.Ui.Controls.Button
     /// </summary>
     public void InvokeClick()
     {
+        _isClickedDown = false;
         if (
-            new ButtonAutomationPeer(this).GetPattern(PatternInterface.Invoke)
-            is IInvokeProvider invokeProvider
+            IsEnabled
+            && new ButtonAutomationPeer(this).GetPattern(PatternInterface.Invoke)
+                is IInvokeProvider invokeProvider
         )
         {
             invokeProvider.Invoke();
         }
-
-        _isClickedDown = false;
     }
 
     internal bool ReactToHwndHook(uint msg, IntPtr lParam, out IntPtr returnIntPtr)
     {
         returnIntPtr = IntPtr.Zero;
 
+        if (!IsVisible || !IsEnabled)
+        {
+            if (IsVisible && msg == PInvoke.WM_NCHITTEST && this.IsMouseOverElement(lParam))
+            {
+                returnIntPtr = (IntPtr)PInvoke.HTCLIENT;
+                return true;
+            }
+
+            return false;
+        }
+
         switch (msg)
         {
             case PInvoke.WM_NCHITTEST:
                 if (this.IsMouseOverElement(lParam))
                 {
-                    /*Debug.WriteLine($"Hitting {ButtonType} | return code {_returnValue}");*/
                     Hover();
                     returnIntPtr = (IntPtr)_returnValue;
                     return true;
@@ -195,7 +215,13 @@ public class TitleBarButton : Wpf.Ui.Controls.Button
             case PInvoke.WM_NCLBUTTONDOWN when this.IsMouseOverElement(lParam): // Left button clicked down
                 _isClickedDown = true;
                 return true;
-            case PInvoke.WM_NCLBUTTONUP when _isClickedDown && this.IsMouseOverElement(lParam): // Left button clicked up
+            case PInvoke.WM_NCLBUTTONUP when _isClickedDown:
+                if (!this.IsMouseOverElement(lParam))
+                {
+                    RemoveHover();
+                    return false;
+                }
+
                 InvokeClick();
                 return true;
             default:
