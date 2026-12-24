@@ -3,8 +3,12 @@
 // Copyright (C) Leszek Pomianowski and WPF UI Contributors.
 // All Rights Reserved.
 
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
@@ -14,6 +18,117 @@ namespace Wpf.Ui.UnitTests.Controls;
 
 public class MotionTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Click_WhenCommandBecomesBusy_KeepsSlidingUntilMotionIsDisabled(bool initial) =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            var command = new PendingCommand();
+            var toggle = new ClickableSwitch
+            {
+                Style = (Style)window.FindResource("DefaultUiToggleSwitchStyle"),
+                IsChecked = initial,
+                Content = "Smooth scrolling",
+                Command = command,
+            };
+            window.Content = toggle;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+            Rectangle Layer(string name) => Assert.IsType<Rectangle>(toggle.Template.FindName(name, toggle));
+            Rectangle knob = Layer(initial ? "ToggleEllipse" : "ActiveToggleEllipse");
+            Rectangle track = Layer(initial ? "ToggleRectangle" : "ActiveToggleRectangle");
+            Rectangle previous = Layer(initial ? "ActiveToggleRectangle" : "ToggleRectangle");
+            ContentPresenter label = Assert.IsType<ContentPresenter>(
+                toggle.Template.FindName("ContentPresenter", toggle)
+            );
+            IToggleProvider peer = Assert.IsAssignableFrom<IToggleProvider>(
+                UIElementAutomationPeer.CreatePeerForElement(toggle).GetPattern(PatternInterface.Toggle)
+            );
+            toggle.Click += (_, _) => Assert.True(knob.RenderTransform.HasAnimatedProperties);
+
+            toggle.ClickNow();
+
+            Assert.False(toggle.IsEnabled);
+            Assert.Throws<ElementNotEnabledException>(peer.Toggle);
+            Assert.Equal(1, command.Executions);
+            Assert.Equal(!initial, toggle.IsChecked);
+            Assert.True(label.IsVisible && label.Opacity > 0);
+            Assert.Equal(toggle.Content, label.Content);
+            Assert.True(track.IsVisible && track.Opacity + previous.Opacity > 0);
+            TranslateTransform position = Assert.IsType<TranslateTransform>(knob.RenderTransform);
+            Assert.True(position.HasAnimatedProperties);
+            Assert.Equal(initial ? 9 : -9, position.X);
+
+            Motion.SetIsEnabled(window, false);
+            AssertSettled();
+            command.Complete();
+            Assert.True(toggle.IsEnabled);
+            Motion.SetIsEnabled(window, true);
+            await ControlTestWindow.NextFrameAsync();
+            AssertSettled();
+
+            void AssertSettled()
+            {
+                Assert.False(position.HasAnimatedProperties);
+                Assert.Equal(initial ? -9 : 9, position.X);
+                Assert.Equal(1, knob.Opacity);
+                Assert.Equal(1, track.Opacity);
+                Assert.Equal(0, previous.Opacity);
+            }
+        });
+
+    [Fact]
+    public Task AutomationToggle_RunsTheCommandOnceWheneverAvailable() =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            var command = new PendingCommand();
+            var toggle = new ToggleSwitch { Command = command };
+            window.Content = toggle;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            IToggleProvider peer = Assert.IsAssignableFrom<IToggleProvider>(
+                UIElementAutomationPeer.CreatePeerForElement(toggle).GetPattern(PatternInterface.Toggle)
+            );
+
+            peer.Toggle();
+            Assert.Equal(ToggleState.On, peer.ToggleState);
+            Assert.Equal(1, command.Executions);
+            Assert.Throws<ElementNotEnabledException>(peer.Toggle);
+            Assert.Equal(ToggleState.On, peer.ToggleState);
+
+            command.Complete();
+            peer.Toggle();
+            Assert.Equal(ToggleState.Off, peer.ToggleState);
+            Assert.Equal(2, command.Executions);
+        });
+
+    [Fact]
+    public Task Busy_PreservesTheLabelAndTrackWithoutOverridingDisabledState() =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            var toggle = new ToggleSwitch { IsChecked = true, OnContent = "On" };
+            window.Content = toggle;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Rectangle track = Assert.IsType<Rectangle>(
+                toggle.Template.FindName("ActiveToggleRectangle", toggle)
+            );
+            Brush text = toggle.Foreground;
+            Brush fill = track.Fill;
+
+            toggle.IsBusy = true;
+            Assert.False(toggle.IsEnabled);
+            Assert.Same(text, toggle.Foreground);
+            Assert.Same(fill, track.Fill);
+
+            toggle.IsEnabled = false;
+            toggle.IsBusy = false;
+            Assert.False(toggle.IsEnabled);
+            Assert.NotSame(text, toggle.Foreground);
+            toggle.IsEnabled = true;
+            Assert.True(toggle.IsEnabled);
+            Assert.Same(text, toggle.Foreground);
+        });
+
     [Fact]
     public Task DisabledBeforeFirstNavigation_CrossesFrameBoundary() =>
         ControlTestWindow.RunAsync(async window =>
@@ -162,5 +277,34 @@ public class MotionTests
         Assert.Equal(SymbolRegular.Checkmark48, icon.Symbol);
         Assert.Equal(new Rect(icon.RenderSize), Assert.IsType<RectangleGeometry>(icon.Clip).Rect);
         Assert.False(icon.HasAnimatedProperties);
+    }
+
+    private sealed class ClickableSwitch : ToggleSwitch
+    {
+        public void ClickNow() => OnClick();
+    }
+
+    private sealed class PendingCommand : ICommand
+    {
+        private bool _busy;
+
+        public int Executions { get; private set; }
+
+        public event EventHandler? CanExecuteChanged;
+
+        public bool CanExecute(object? parameter) => !_busy;
+
+        public void Execute(object? parameter)
+        {
+            Executions++;
+            _busy = true;
+            CanExecuteChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        public void Complete()
+        {
+            _busy = false;
+            CanExecuteChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
 }

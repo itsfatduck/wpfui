@@ -4,6 +4,9 @@
 // All Rights Reserved.
 
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 
@@ -21,10 +24,6 @@ public class ToggleSwitch : System.Windows.Controls.Primitives.ToggleButton
             new FrameworkPropertyMetadata(OnIsCheckedChanged)
         );
         Motion.IsEnabledProperty.OverrideMetadata(
-            typeof(ToggleSwitch),
-            new FrameworkPropertyMetadata(OnIsEnabledChanged)
-        );
-        IsEnabledProperty.OverrideMetadata(
             typeof(ToggleSwitch),
             new FrameworkPropertyMetadata(OnIsEnabledChanged)
         );
@@ -50,6 +49,14 @@ public class ToggleSwitch : System.Windows.Controls.Primitives.ToggleButton
         typeof(object),
         typeof(ToggleSwitch),
         new PropertyMetadata(null)
+    );
+
+    /// <summary>Identifies the <see cref="IsBusy"/> dependency property.</summary>
+    public static readonly DependencyProperty IsBusyProperty = DependencyProperty.Register(
+        nameof(IsBusy),
+        typeof(bool),
+        typeof(ToggleSwitch),
+        new PropertyMetadata(false, OnIsBusyChanged)
     );
 
     /// <summary>Identifies the <see cref="LabelPosition"/> dependency property.</summary>
@@ -84,6 +91,15 @@ public class ToggleSwitch : System.Windows.Controls.Primitives.ToggleButton
     }
 
     /// <summary>
+    /// Gets or sets a value indicating whether a change is pending. A busy switch blocks input without dimming its label or track.
+    /// </summary>
+    public bool IsBusy
+    {
+        get => (bool)GetValue(IsBusyProperty);
+        set => SetValue(IsBusyProperty, value);
+    }
+
+    /// <summary>
     /// Gets or sets the position of the label content relative to the toggle switch.
     /// </summary>
     [System.ComponentModel.Bindable(true)]
@@ -95,17 +111,29 @@ public class ToggleSwitch : System.Windows.Controls.Primitives.ToggleButton
     }
 
     /// <inheritdoc />
+    protected override bool IsEnabledCore => !IsBusy && base.IsEnabledCore;
+
+    /// <inheritdoc />
     public override void OnApplyTemplate()
     {
         base.OnApplyTemplate();
         UpdateTrack(false);
     }
 
+    /// <inheritdoc />
+    protected override AutomationPeer OnCreateAutomationPeer() => new ToggleSwitchAutomationPeer(this);
+
+    private static void OnIsBusyChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args) =>
+        sender.CoerceValue(IsEnabledProperty);
+
     private static void OnIsCheckedChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
     {
         var toggle = (ToggleSwitch)sender;
         toggle.UpdateTrack(
-            toggle.IsLoaded && toggle.IsVisible && toggle.IsEnabled && Motion.GetIsEnabled(toggle)
+            toggle.IsLoaded
+                && toggle.IsVisible
+                && (toggle.IsEnabled || toggle.IsBusy)
+                && Motion.GetIsEnabled(toggle)
         );
     }
 
@@ -167,10 +195,21 @@ public class ToggleSwitch : System.Windows.Controls.Primitives.ToggleButton
         {
             if (animate && from != to)
             {
-                var slide = new DoubleAnimation(from, to, TimeSpan.FromMilliseconds(167))
-                {
-                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-                };
+                AnimationTimeline slide =
+                    property == OpacityProperty
+                        ? new DoubleAnimation(from, to, TimeSpan.FromMilliseconds(83))
+                        : new DoubleAnimationUsingKeyFrames
+                        {
+                            KeyFrames =
+                            {
+                                new DiscreteDoubleKeyFrame(from, TimeSpan.Zero),
+                                new SplineDoubleKeyFrame(
+                                    to,
+                                    TimeSpan.FromMilliseconds(367),
+                                    new KeySpline(0.1, 0.9, 0.2, 1)
+                                ),
+                            },
+                        };
                 slide.Freeze();
                 layer.BeginAnimation(property, slide);
                 return;
@@ -186,6 +225,21 @@ public class ToggleSwitch : System.Windows.Controls.Primitives.ToggleButton
             }
 
             layer.SetValue(property, to);
+        }
+    }
+
+    private sealed class ToggleSwitchAutomationPeer(ToggleSwitch owner)
+        : ToggleButtonAutomationPeer(owner),
+            IToggleProvider
+    {
+        void IToggleProvider.Toggle()
+        {
+            if (!IsEnabled())
+            {
+                throw new ElementNotEnabledException();
+            }
+
+            ((ToggleSwitch)Owner).OnClick();
         }
     }
 }

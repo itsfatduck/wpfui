@@ -255,6 +255,7 @@
                             <MultiTrigger.Conditions>
                                 <Condition Property="IsChecked" Value="False" />
                                 <Condition Property="IsEnabled" Value="False" />
+                                <Condition Property="IsBusy" Value="False" />
                             </MultiTrigger.Conditions>
                             <Setter TargetName="ToggleRectangle" Property="Stroke" Value="{DynamicResource ToggleSwitchStrokeOffDisabled}" />
                             <Setter TargetName="ToggleRectangle" Property="Fill" Value="{DynamicResource ToggleSwitchFillOffDisabled}" />
@@ -265,6 +266,7 @@
                             <MultiTrigger.Conditions>
                                 <Condition Property="IsChecked" Value="True" />
                                 <Condition Property="IsEnabled" Value="False" />
+                                <Condition Property="IsBusy" Value="False" />
                             </MultiTrigger.Conditions>
                             <Setter TargetName="ActiveToggleRectangle" Property="Fill" Value="{DynamicResource ToggleSwitchFillOnDisabled}" />
                             <Setter TargetName="ActiveToggleRectangle" Property="Stroke" Value="{DynamicResource ToggleSwitchStrokeOnDisabled}" />
