@@ -248,7 +248,7 @@ public class TextBox : System.Windows.Controls.TextBox
     /// </summary>
     protected virtual void OnClearButtonClick()
     {
-        if (Text.Length > 0)
+        if (!IsReadOnly && IsEnabled && ClearButtonEnabled && Text.Length > 0)
         {
             SetCurrentValue(TextProperty, string.Empty);
         }

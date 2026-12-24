@@ -3,7 +3,10 @@
 // Copyright (C) Leszek Pomianowski and WPF UI Contributors.
 // All Rights Reserved.
 
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -13,6 +16,213 @@ namespace Wpf.Ui.UnitTests.Controls;
 
 public class NumberBoxTests
 {
+    [Theory]
+    [InlineData(NumberBoxSpinButtonPlacementMode.Inline, "PART_InlineIncrementButton")]
+    [InlineData(NumberBoxSpinButtonPlacementMode.Compact, "PART_CompactIncrementDecrementButton")]
+    public Task SpinButton_StaysCenteredWithZeroPadding(
+        NumberBoxSpinButtonPlacementMode placement,
+        string partName
+    ) =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            var box = new NumberBox
+            {
+                SpinButtonPlacementMode = placement,
+                Padding = new Thickness(0),
+                Height = 52,
+            };
+            window.Content = box;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            ButtonBase spin = Part(box, partName);
+            Point center = spin.TranslatePoint(new Point(spin.ActualWidth / 2, spin.ActualHeight / 2), box);
+
+            Assert.True(spin.IsVisible);
+            Assert.InRange(Math.Abs(center.Y - (box.ActualHeight / 2)), 0, 1);
+            Assert.Same(Cursors.Arrow, Query(spin));
+            Assert.Same(Cursors.IBeam, Query(box));
+
+            static Cursor Query(UIElement target)
+            {
+                var e = new QueryCursorEventArgs(Mouse.PrimaryDevice, Environment.TickCount)
+                {
+                    RoutedEvent = Mouse.QueryCursorEvent,
+                };
+                target.RaiseEvent(e);
+                return e.Cursor;
+            }
+        });
+
+    [Fact]
+    public Task ReadOnly_ProtectsAnExplicitInlinePlacement() =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            var source = new ValueSource();
+            var box = new NumberBox
+            {
+                SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline,
+                IsReadOnly = true,
+            };
+            box.SetBinding(
+                NumberBox.ValueProperty,
+                new Binding(nameof(source.Value))
+                {
+                    Source = source,
+                    UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged,
+                }
+            );
+            window.Content = box;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            ButtonBase up = Part(box, "PART_InlineIncrementButton");
+            ButtonBase down = Part(box, "PART_InlineDecrementButton");
+            if (up.IsEnabled)
+            {
+                Invoke(up);
+            }
+
+            Assert.Empty(source.Writes);
+            Assert.Equal(4, box.Value);
+            Assert.False(up.IsVisible && up.IsEnabled);
+            Assert.False(down.IsVisible && down.IsEnabled);
+
+            box.IsReadOnly = false;
+            Assert.True(up.IsVisible);
+            Invoke(up);
+            Assert.Equal(5, Assert.Single(source.Writes));
+        });
+
+    [Fact]
+    public Task ReadOnly_IgnoresASpinQueuedFromTheOpenCompactFlyout() =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            var box = new NumberBox { Value = 4 };
+            box.SetBinding(
+                NumberBox.SpinButtonPlacementModeProperty,
+                new Binding { Source = NumberBoxSpinButtonPlacementMode.Compact }
+            );
+            window.Content = box;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            ButtonBase open = Part(box, "PART_CompactIncrementDecrementButton");
+            Invoke(open);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            ButtonBase down = Part(box, "PART_CompactDecrementButton");
+            Assert.True(down.IsVisible);
+
+            Invoke(down);
+            box.IsReadOnly = true;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal(4, box.Value);
+            Assert.False(open.IsVisible && open.IsEnabled);
+            Assert.False(down.IsVisible && down.IsEnabled);
+            box.IsReadOnly = false;
+            Assert.True(open.IsVisible);
+            Assert.True(BindingOperations.IsDataBound(box, NumberBox.SpinButtonPlacementModeProperty));
+            Invoke(open);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.True(down.IsVisible);
+            Invoke(down);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal(3, box.Value);
+        });
+
+    [Theory]
+    [InlineData(UpdateSourceTrigger.LostFocus)]
+    [InlineData(UpdateSourceTrigger.PropertyChanged)]
+    public Task ScrollingThenLeaving_DoesNotCommitRoundedDisplayText(UpdateSourceTrigger trigger) =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            var source = new ValueSource(12.34567);
+            var box = new NumberBox { Focusable = false, MaxDecimalPlaces = 2 };
+            box.SetBinding(
+                NumberBox.ValueProperty,
+                new Binding(nameof(source.Value)) { Source = source, UpdateSourceTrigger = trigger }
+            );
+            var scroll = new ScrollViewer
+            {
+                Content = new StackPanel
+                {
+                    Children =
+                    {
+                        box,
+                        new Border { Height = 500 },
+                    },
+                },
+            };
+            window.Content = scroll;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal(12.35.ToString(), box.Text);
+            FocusManager.SetFocusedElement(window, box);
+            Assert.True(box.IsFocused);
+            ScrollViewer input = Assert.IsAssignableFrom<ScrollViewer>(
+                box.Template.FindName("PART_ContentHost", box)
+            );
+            input.RaiseEvent(
+                new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -120)
+                {
+                    RoutedEvent = Mouse.MouseWheelEvent,
+                }
+            );
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.True(scroll.VerticalOffset > 0);
+            Assert.Empty(source.Writes);
+
+            FocusManager.SetFocusedElement(window, null);
+            Assert.Equal(12.34567, box.Value);
+            Assert.Empty(source.Writes);
+
+            box.MaxDecimalPlaces = 4;
+            Assert.Equal(12.3457.ToString(), box.Text);
+            Assert.Empty(source.Writes);
+            FocusManager.SetFocusedElement(window, box);
+            box.Text = "-";
+            box.MaxDecimalPlaces = 3;
+            Assert.Equal("-", box.Text);
+            box.Text = 7.54321.ToString();
+            ReleaseKey(box, Key.Enter);
+            Assert.Equal(7.543.ToString(), box.Text);
+            FocusManager.SetFocusedElement(window, null);
+            Assert.Equal(7.54321, Assert.Single(source.Writes));
+        });
+
+    [Fact]
+    public Task Formatting_UsesTheCurrentPrecisionRegardlessOfInitializationOrder() =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            INumberFormatter formatter = Substitute.For<INumberFormatter, INumberParser>();
+            formatter.FormatDouble(12.35).Returns("formatted");
+            var first = new NumberBox
+            {
+                Value = 12.34567,
+                MaxDecimalPlaces = 2,
+                NumberFormatter = formatter,
+            };
+            var second = new NumberBox
+            {
+                NumberFormatter = formatter,
+                MaxDecimalPlaces = 2,
+                Value = 12.34567,
+            };
+            Assert.Equal("formatted", first.Text);
+            Assert.Equal(first.Text, second.Text);
+
+            first.NumberFormatter = new ValidateNumberFormatter();
+            first.MaxDecimalPlaces = -1;
+            Assert.Equal(0, first.MaxDecimalPlaces);
+            Assert.Equal("12", first.Text);
+            first.MaxDecimalPlaces = 16;
+            Assert.Equal(15, first.MaxDecimalPlaces);
+            Assert.Equal(12.34567.ToString(), first.Text);
+
+            window.Content = first;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            first.Text = string.Empty;
+            ControlTemplate template = first.Template;
+            first.Template = null;
+            first.Template = template;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Empty(first.Text);
+            Assert.Equal(12.34567, first.Value);
+        });
+
     [Theory]
     [InlineData(1000, 2000, 1000, "1", 1000)]
     [InlineData(0, 99, 99, "400", 99)]
@@ -81,17 +291,7 @@ public class NumberBoxTests
         ControlTestWindow.RunAsync(async window =>
         {
             var source = new ValueSource();
-            var box = new NumberBox { Focusable = false };
-            box.SetBinding(
-                NumberBox.ValueProperty,
-                new Binding(nameof(ValueSource.Value)) { Source = source, UpdateSourceTrigger = trigger }
-            );
-            window.Content = box;
-            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-
-            // Move logical focus only. Raising the event directly would skip OnLostFocus.
-            FocusManager.SetFocusedElement(window, box);
-            Assert.True(box.IsFocused);
+            NumberBox box = await FocusEditorAsync(window, source, trigger);
             box.Text = "7";
             ReleaseKey(box, Key.Enter);
             Assert.Equal(7, box.Value);
@@ -105,6 +305,52 @@ public class NumberBoxTests
             Assert.Equal([.. confirmed, 9], source.Writes);
             Assert.True(BindingOperations.IsDataBound(box, NumberBox.ValueProperty));
         });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task FocusLoss_ExplicitBindingWaitsForUpdateSource(bool pressEnter) =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            var source = new ValueSource();
+            NumberBox box = await FocusEditorAsync(window, source, UpdateSourceTrigger.Explicit);
+            box.Text = "9";
+            if (pressEnter)
+            {
+                ReleaseKey(box, Key.Enter);
+                Assert.Equal(9, box.Value);
+            }
+
+            FocusManager.SetFocusedElement(window, null);
+            Assert.Equal(9, box.Value);
+            Assert.Empty(source.Writes);
+
+            BindingExpression binding = Assert.IsType<BindingExpression>(
+                box.GetBindingExpression(NumberBox.ValueProperty)
+            );
+            binding.UpdateSource();
+            Assert.Equal(9, Assert.Single(source.Writes));
+        });
+
+    private static async Task<NumberBox> FocusEditorAsync(
+        Window window,
+        ValueSource source,
+        UpdateSourceTrigger trigger
+    )
+    {
+        var box = new NumberBox { Focusable = false };
+        box.SetBinding(
+            NumberBox.ValueProperty,
+            new Binding(nameof(ValueSource.Value)) { Source = source, UpdateSourceTrigger = trigger }
+        );
+        window.Content = box;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+        // Move logical focus only. Raising the event directly would skip OnLostFocus.
+        FocusManager.SetFocusedElement(window, box);
+        Assert.True(box.IsFocused);
+        return box;
+    }
 
     [Theory]
     [InlineData(Key.Enter, 9)]
@@ -199,6 +445,16 @@ public class NumberBoxTests
             return Task.CompletedTask;
         });
 
+    private static ButtonBase Part(NumberBox box, string name) =>
+        Assert.IsAssignableFrom<ButtonBase>(box.Template.FindName(name, box));
+
+    private static void Invoke(ButtonBase button) =>
+        Assert
+            .IsAssignableFrom<IInvokeProvider>(
+                UIElementAutomationPeer.CreatePeerForElement(button).GetPattern(PatternInterface.Invoke)
+            )
+            .Invoke();
+
     private static void ReleaseKey(NumberBox box, Key key)
     {
         var args = new KeyEventArgs(
@@ -214,13 +470,13 @@ public class NumberBoxTests
         Assert.True(args.Handled);
     }
 
-    private sealed class ValueSource
+    private sealed class ValueSource(double initial = 4)
     {
         public List<double?> Writes { get; } = [];
 
         public double? Value
         {
-            get => Writes.Count == 0 ? 4 : Writes[^1];
+            get => Writes.Count == 0 ? initial : Writes[^1];
             set => Writes.Add(value);
         }
     }

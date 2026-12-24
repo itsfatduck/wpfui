@@ -35,6 +35,7 @@ public partial class NumberBox : Wpf.Ui.Controls.TextBox
     private const string PART_InlineDecrementButton = nameof(PART_InlineDecrementButton);
 
     private bool _valueUpdating;
+    private string _formattedText = string.Empty;
 
     /// <summary>Identifies the <see cref="Value"/> dependency property.</summary>
     public static readonly DependencyProperty ValueProperty = DependencyProperty.Register(
@@ -56,7 +57,7 @@ public partial class NumberBox : Wpf.Ui.Controls.TextBox
         nameof(MaxDecimalPlaces),
         typeof(int),
         typeof(NumberBox),
-        new PropertyMetadata(6)
+        new PropertyMetadata(6, OnFormatChanged, (_, value) => Math.Min(15, Math.Max(0, (int)value)))
     );
 
     /// <summary>Identifies the <see cref="SmallChange"/> dependency property.</summary>
@@ -120,7 +121,7 @@ public partial class NumberBox : Wpf.Ui.Controls.TextBox
         nameof(NumberFormatter),
         typeof(INumberFormatter),
         typeof(NumberBox),
-        new PropertyMetadata(null, OnNumberFormatterChanged)
+        new PropertyMetadata(null, OnFormatChanged)
     );
 
     /// <summary>Identifies the <see cref="ValueChanged"/> routed event.</summary>
@@ -141,7 +142,7 @@ public partial class NumberBox : Wpf.Ui.Controls.TextBox
     }
 
     /// <summary>
-    /// Gets or sets the number of decimal places to be rounded when converting from Text to Value.
+    /// Gets or sets the maximum number of decimal places displayed, from 0 to 15.
     /// </summary>
     public int MaxDecimalPlaces
     {
@@ -304,39 +305,28 @@ public partial class NumberBox : Wpf.Ui.Controls.TextBox
     protected override void OnLostFocus(RoutedEventArgs e)
     {
         // LostFocus bindings must see the latest text, even after an earlier Enter.
-        var oldValue = Value;
         ValidateInput();
         base.OnLostFocus(e);
-
-        // A PropertyChanged binding may already have sent the new value.
-        if (!Equals(oldValue, Value) && GetBindingExpression(ValueProperty) is { IsDirty: true } binding)
-        {
-            binding.UpdateSource();
-        }
     }
 
     /// <inheritdoc />
     public override void OnApplyTemplate()
     {
-        SubscribeToButtonClickEvent<System.Windows.Controls.Button>(
-            PART_ClearButton,
-            () => OnClearButtonClick()
+        SubscribeToButtonClickEvent<System.Windows.Controls.Button>(PART_ClearButton, () =>
+            OnClearButtonClick()
         );
-        SubscribeToButtonClickEvent<System.Windows.Controls.Button>(PART_CompactIncrementDecrementButton, () => OnCompactIncrementDecrementButtonClick());
-        SubscribeToButtonClickEvent<System.Windows.Controls.Button>(PART_CompactIncrementButton, () => StepValue(SmallChange));
-        SubscribeToButtonClickEvent<System.Windows.Controls.Button>(PART_CompactDecrementButton, () => StepValue(-SmallChange));
+        SubscribeToButtonClickEvent<System.Windows.Controls.Button>(
+            PART_CompactIncrementDecrementButton,
+            () => OnCompactIncrementDecrementButtonClick()
+        );
+        SubscribeToButtonClickEvent<System.Windows.Controls.Button>(PART_CompactIncrementButton, () =>
+            StepValue(SmallChange)
+        );
+        SubscribeToButtonClickEvent<System.Windows.Controls.Button>(PART_CompactDecrementButton, () =>
+            StepValue(-SmallChange)
+        );
         SubscribeToButtonClickEvent<RepeatButton>(PART_InlineIncrementButton, () => StepValue(SmallChange));
         SubscribeToButtonClickEvent<RepeatButton>(PART_InlineDecrementButton, () => StepValue(-SmallChange));
-
-        // If Text has been set, but Value hasn't, update Value based on Text.
-        if (string.IsNullOrEmpty(Text) && Value != null)
-        {
-            UpdateValueToText();
-        }
-        else
-        {
-            UpdateTextToValue();
-        }
 
         base.OnApplyTemplate();
     }
@@ -345,7 +335,7 @@ public partial class NumberBox : Wpf.Ui.Controls.TextBox
     {
         if (GetTemplateChild(PART_CompactIncrementDecrementFlyout) is Flyout flyout)
         {
-            flyout.IsOpen = true;
+            flyout.Show();
         }
     }
 
@@ -356,6 +346,11 @@ public partial class NumberBox : Wpf.Ui.Controls.TextBox
         {
             button.Click += (s, e) =>
             {
+                if (IsReadOnly || !IsEnabled)
+                {
+                    return;
+                }
+
                 Debug.InfoWriteLineForButtonClick(s);
                 action();
             };
@@ -438,23 +433,32 @@ public partial class NumberBox : Wpf.Ui.Controls.TextBox
 
     private void UpdateTextToValue()
     {
-        var newText = string.Empty;
-
-        if (Value is not null && NumberFormatter is not null)
-        {
-            newText = NumberFormatter.FormatDouble(Math.Round((double)Value, MaxDecimalPlaces));
-        }
-
-        SetCurrentValue(TextProperty, newText);
-    }
-
-    private void UpdateValueToText()
-    {
-        ValidateInput();
+        _formattedText =
+            Value is double number && NumberFormatter is { } formatter
+                ? formatter.FormatDouble(Math.Round(number, MaxDecimalPlaces))
+                : string.Empty;
+        SetCurrentValue(TextProperty, _formattedText);
     }
 
     private void ValidateInput()
     {
+        if (IsReadOnly)
+        {
+            return;
+        }
+
+        // Parsing the displayed value can discard precision even if there was no edit.
+        if (Text == _formattedText)
+        {
+            double? clamped = Clamp(Value);
+            if (!Equals(Value, clamped))
+            {
+                SetCurrentValue(ValueProperty, clamped);
+            }
+
+            return;
+        }
+
         var text = Text.Trim();
 
         if (string.IsNullOrEmpty(text))
@@ -503,13 +507,19 @@ public partial class NumberBox : Wpf.Ui.Controls.TextBox
         }
     }
 
-    private static void OnNumberFormatterChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    private static void OnFormatChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        if (e.NewValue is not INumberParser)
+        if (e.Property == NumberFormatterProperty && e.NewValue is not INumberParser)
         {
             throw new InvalidOperationException(
                 $"{nameof(NumberFormatter)} must implement {typeof(INumberParser)}"
             );
+        }
+
+        var box = (NumberBox)d;
+        if (box.Value is not null && box.Text == box._formattedText)
+        {
+            box.UpdateTextToValue();
         }
     }
 

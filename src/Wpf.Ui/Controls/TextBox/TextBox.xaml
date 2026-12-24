@@ -171,6 +171,7 @@
                             VerticalAlignment="Center"
                             FontSize="{TemplateBinding FontSize}"
                             Foreground="{DynamicResource TextControlPlaceholderForeground}"
+                            IsHitTestVisible="False"
                             Text="{TemplateBinding PlaceholderText}" />
                     </Grid>
 
