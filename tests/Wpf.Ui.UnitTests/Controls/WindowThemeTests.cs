@@ -5,6 +5,7 @@
 
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Wpf.Ui.Appearance;
@@ -40,6 +41,25 @@ public class WindowThemeTests
             Assert.Same(Brushes.Black, page.Background);
             Assert.Same(Brushes.White, page.Foreground);
             return Task.CompletedTask;
+        });
+
+    [Fact]
+    public Task DefaultWindowStyle_CanBeAppliedAfterHandleCreation() =>
+        ControlTestWindow.RunAsync(window =>
+        {
+            var child = new Window { ShowInTaskbar = false };
+            try
+            {
+                _ = new WindowInteropHelper(child).EnsureHandle();
+                child.Style = (Style)window.FindResource("DefaultWindowStyle");
+
+                Assert.False(child.AllowsTransparency);
+                return Task.CompletedTask;
+            }
+            finally
+            {
+                child.Close();
+            }
         });
 
     [Fact]
