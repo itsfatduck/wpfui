@@ -27,7 +27,8 @@ public class TitleBarButton : Wpf.Ui.Controls.Button
         typeof(TitleBarButton),
         new FrameworkPropertyMetadata(
             SystemColors.ControlTextBrush,
-            FrameworkPropertyMetadataOptions.Inherits
+            FrameworkPropertyMetadataOptions.Inherits,
+            OnButtonsForegroundChanged
         )
     );
 
@@ -37,7 +38,11 @@ public class TitleBarButton : Wpf.Ui.Controls.Button
             nameof(MouseOverButtonsForeground),
             typeof(Brush),
             typeof(TitleBarButton),
-            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.Inherits)
+            new FrameworkPropertyMetadata(
+                null,
+                FrameworkPropertyMetadataOptions.Inherits,
+                OnMouseOverButtonsForegroundChanged
+            )
         );
 
     /// <summary>Identifies the <see cref="RenderButtonsForeground"/> dependency property.</summary>
@@ -86,15 +91,20 @@ public class TitleBarButton : Wpf.Ui.Controls.Button
 
     public bool IsHovered { get; private set; }
 
-    private readonly Brush _defaultBackgroundBrush = Brushes.Transparent; // REVIEW: Should it be transparent?
     private uint _returnValue;
 
     private bool _isClickedDown;
 
+    static TitleBarButton()
+    {
+        MouseOverBackgroundProperty.OverrideMetadata(
+            typeof(TitleBarButton),
+            new PropertyMetadata(OnMouseOverBackgroundChanged)
+        );
+    }
+
     public TitleBarButton()
     {
-        Loaded += TitleBarButton_Loaded;
-        Unloaded += TitleBarButton_Unloaded;
         IsEnabledChanged += OnAvailabilityChanged;
         IsVisibleChanged += OnAvailabilityChanged;
     }
@@ -107,26 +117,35 @@ public class TitleBarButton : Wpf.Ui.Controls.Button
         }
     }
 
-    private void TitleBarButton_Unloaded(object sender, RoutedEventArgs e)
+    private static void OnMouseOverBackgroundChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        DependencyPropertyDescriptor
-            .FromProperty(ButtonsForegroundProperty, typeof(Brush))
-            .RemoveValueChanged(this, OnButtonsForegroundChanged);
+        if (d is TitleBarButton { IsHovered: true } button)
+        {
+            button.SetCurrentValue(BackgroundProperty, e.NewValue);
+        }
     }
 
-    private void TitleBarButton_Loaded(object sender, RoutedEventArgs e)
+    private static void OnButtonsForegroundChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        SetCurrentValue(RenderButtonsForegroundProperty, ButtonsForeground);
-        DependencyPropertyDescriptor
-            .FromProperty(ButtonsForegroundProperty, typeof(Brush))
-            .AddValueChanged(this, OnButtonsForegroundChanged);
+        ((TitleBarButton)d).UpdateForeground();
     }
 
-    private void OnButtonsForegroundChanged(object? sender, EventArgs e)
+    private static void OnMouseOverButtonsForegroundChanged(
+        DependencyObject d,
+        DependencyPropertyChangedEventArgs e
+    )
+    {
+        if (d is TitleBarButton { IsHovered: true } button)
+        {
+            button.UpdateForeground();
+        }
+    }
+
+    private void UpdateForeground()
     {
         SetCurrentValue(
             RenderButtonsForegroundProperty,
-            IsHovered ? MouseOverButtonsForeground : ButtonsForeground
+            IsHovered && MouseOverButtonsForeground is Brush hoverBrush ? hoverBrush : ButtonsForeground
         );
     }
 
@@ -140,13 +159,9 @@ public class TitleBarButton : Wpf.Ui.Controls.Button
             return;
         }
 
-        SetCurrentValue(BackgroundProperty, MouseOverBackground);
-        if (MouseOverButtonsForeground != null)
-        {
-            SetCurrentValue(RenderButtonsForegroundProperty, MouseOverButtonsForeground);
-        }
-
         IsHovered = true;
+        SetCurrentValue(BackgroundProperty, MouseOverBackground);
+        UpdateForeground();
     }
 
     /// <summary>
@@ -160,10 +175,9 @@ public class TitleBarButton : Wpf.Ui.Controls.Button
             return;
         }
 
-        SetCurrentValue(BackgroundProperty, _defaultBackgroundBrush);
-        SetCurrentValue(RenderButtonsForegroundProperty, ButtonsForeground);
-
         IsHovered = false;
+        SetCurrentValue(BackgroundProperty, Brushes.Transparent);
+        UpdateForeground();
     }
 
     /// <summary>

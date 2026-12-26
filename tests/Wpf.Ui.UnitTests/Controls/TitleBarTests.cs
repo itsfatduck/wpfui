@@ -22,6 +22,72 @@ public partial class TitleBarTests
     private const int HtClose = 20;
 
     [Fact]
+    public Task Hover_PreservesTheGlyphWhenTheTitleBarForegroundChanges() =>
+        WithTitleBar(
+            (_, bar, close) =>
+            {
+                TitleBarButton minimize = Assert.IsType<TitleBarButton>(
+                    bar.Template.FindName("PART_MinimizeButton", bar)
+                );
+                System.Windows.Shapes.Path glyph = Assert.IsType<System.Windows.Shapes.Path>(
+                    minimize.Template.FindName("CanvasPath", minimize)
+                );
+
+                Assert.Null(minimize.MouseOverButtonsForeground);
+                minimize.Hover();
+                Assert.True(minimize.IsHovered);
+                bar.ButtonsForeground = Brushes.CadetBlue;
+                Assert.Same(Brushes.CadetBlue, glyph.Fill);
+                minimize.RemoveHover();
+
+                Assert.NotNull(close.MouseOverButtonsForeground);
+                close.Hover();
+                Assert.True(close.IsHovered);
+                bar.ButtonsForeground = Brushes.Coral;
+                Assert.Same(close.MouseOverButtonsForeground, close.RenderButtonsForeground);
+                close.RemoveHover();
+                Assert.Same(Brushes.Coral, close.RenderButtonsForeground);
+            }
+        );
+
+    [Fact]
+    public Task Hover_TracksChangesToTheHoverBrush() =>
+        WithTitleBar(
+            (_, bar, _) =>
+            {
+                TitleBarButton maximize = Assert.IsType<TitleBarButton>(
+                    bar.Template.FindName("PART_MaximizeButton", bar)
+                );
+                maximize.Hover();
+                maximize.MouseOverButtonsForeground = Brushes.Gold;
+                Assert.Same(Brushes.Gold, maximize.RenderButtonsForeground);
+                maximize.MouseOverButtonsForeground = null;
+                Assert.Same(maximize.ButtonsForeground, maximize.RenderButtonsForeground);
+            }
+        );
+
+    [Fact]
+    public Task Hover_UsesTheCurrentTitleBarBackgroundAndKeepsTheCloseOverride() =>
+        WithTitleBar(
+            (_, bar, close) =>
+            {
+                TitleBarButton minimize = Assert.IsType<TitleBarButton>(
+                    bar.Template.FindName("PART_MinimizeButton", bar)
+                );
+                minimize.Hover();
+                bar.ButtonsBackground = Brushes.SlateGray;
+                Assert.Same(Brushes.SlateGray, minimize.MouseOverBackground);
+                Assert.Same(minimize.MouseOverBackground, minimize.Background);
+                minimize.RemoveHover();
+
+                close.Hover();
+                bar.ButtonsBackground = Brushes.AliceBlue;
+                Assert.NotSame(bar.ButtonsBackground, close.Background);
+                Assert.Same(close.MouseOverBackground, close.Background);
+            }
+        );
+
+    [Fact]
     public Task HitTest_ResizeCornerClearsCloseHover() =>
         WithTitleBar(
             (window, _, close) =>
