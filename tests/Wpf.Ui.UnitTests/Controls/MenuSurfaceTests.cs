@@ -13,6 +13,22 @@ namespace Wpf.Ui.UnitTests.Controls;
 
 public class MenuSurfaceTests
 {
+    [Fact]
+    public Task EditorMenuUsesTheLoadedContextMenuStyleBeforeReturningToTheDispatcher() =>
+        ControlTestWindow.RunAsync(_ =>
+        {
+            var styles = new Wpf.Ui.Markup.ControlsDictionary();
+            Type? editor = typeof(ContextMenu).Assembly.GetType(
+                "System.Windows.Documents.TextEditorContextMenu+EditorContextMenu"
+            );
+            Assert.NotNull(editor);
+            Style menu = Assert.IsType<Style>(styles["UiContextMenu"]);
+            Style editorStyle = Assert.IsType<Style>(styles[editor]);
+            Assert.Same(menu, editorStyle.BasedOn);
+            Assert.Same(menu, Assert.IsType<Style>(styles[typeof(ContextMenu)]).BasedOn);
+            return Task.CompletedTask;
+        });
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

@@ -3,7 +3,6 @@
 // Copyright (C) Leszek Pomianowski and WPF UI Contributors.
 // All Rights Reserved.
 
-using System.Windows.Controls;
 using System.Windows.Shapes;
 using Point = System.Windows.Point;
 using Size = System.Windows.Size;
@@ -100,79 +99,46 @@ public class Arc : Shape
     /// <inheritdoc />
     protected override Geometry DefiningGeometry => DefinedGeometry();
 
-    /// <summary>
-    /// Get the geometry that defines this shape.
-    /// <para><see href="https://stackoverflow.com/a/36756365/13224348">Based on Mark Feldman implementation.</see></para>
-    /// </summary>
+    /// <summary>Builds the arc in the control's coordinates, including the stroke inset.</summary>
     protected Geometry DefinedGeometry()
     {
-        var geometryStream = new StreamGeometry();
-        var arcSize = new Size(
-            Math.Max(0, (RenderSize.Width - StrokeThickness) / 2),
-            Math.Max(0, (RenderSize.Height - StrokeThickness) / 2)
+        double inset = StrokeThickness / 2;
+        var radii = new Size(
+            Math.Max(0, (RenderSize.Width / 2) - inset),
+            Math.Max(0, (RenderSize.Height / 2) - inset)
         );
-
-        using StreamGeometryContext context = geometryStream.Open();
-        context.BeginFigure(PointAtAngle(Math.Min(StartAngle, EndAngle)), false, false);
-
-        context.ArcTo(
-            PointAtAngle(Math.Max(StartAngle, EndAngle)),
-            arcSize,
-            0,
+        double first = Math.Min(StartAngle, EndAngle);
+        double last = Math.Max(StartAngle, EndAngle);
+        var path = new StreamGeometry { Transform = new TranslateTransform(inset, inset) };
+        using StreamGeometryContext drawing = path.Open();
+        drawing.BeginFigure(PointAtAngle(first), isFilled: false, isClosed: false);
+        drawing.ArcTo(
+            PointAtAngle(last),
+            radii,
+            rotationAngle: 0,
             IsLargeArc,
             SweepDirection,
-            true,
-            false
+            isStroked: true,
+            isSmoothJoin: false
         );
 
-        geometryStream.Transform = new TranslateTransform(StrokeThickness / 2, StrokeThickness / 2);
-
-        return geometryStream;
+        return path;
     }
 
-    /// <summary>
-    /// Draws a point on the coordinates of the given angle.
-    /// <para><see href="https://stackoverflow.com/a/36756365/13224348">Based on Mark Feldman implementation.</see></para>
-    /// </summary>
-    /// <param name="angle">The angle at which to create the point.</param>
+    /// <summary>Gets a point relative to the inset ellipse, with zero degrees at the top.</summary>
     protected Point PointAtAngle(double angle)
     {
+        double degrees = angle % 360;
+        double radians = (degrees < 0 ? degrees + 360 : degrees) * (Math.PI / 180);
+        double horizontal = Math.Sin(radians);
         if (SweepDirection == SweepDirection.Counterclockwise)
         {
-            angle += 90;
-            angle %= 360;
-            if (angle < 0)
-            {
-                angle += 360;
-            }
-
-            var radAngle = angle * (Math.PI / 180);
-            var xRadius = (RenderSize.Width - StrokeThickness) / 2;
-            var yRadius = (RenderSize.Height - StrokeThickness) / 2;
-
-            return new Point(
-                xRadius + (xRadius * Math.Cos(radAngle)),
-                yRadius - (yRadius * Math.Sin(radAngle))
-            );
+            horizontal = -horizontal;
         }
-        else
-        {
-            angle -= 90;
-            angle %= 360;
-            if (angle < 0)
-            {
-                angle += 360;
-            }
 
-            var radAngle = angle * (Math.PI / 180);
-            var xRadius = (RenderSize.Width - StrokeThickness) / 2;
-            var yRadius = (RenderSize.Height - StrokeThickness) / 2;
-
-            return new Point(
-                xRadius + (xRadius * Math.Cos(-radAngle)),
-                yRadius - (yRadius * Math.Sin(-radAngle))
-            );
-        }
+        double radiusX = (RenderSize.Width - StrokeThickness) / 2;
+        double radiusY = (RenderSize.Height - StrokeThickness) / 2;
+        return new Point(radiusX * (1 + horizontal), radiusY * (1 - Math.Cos(radians)));
     }
 
     /// <summary>

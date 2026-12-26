@@ -5,6 +5,7 @@ on:
 
 jobs:
   ShowAndLabelTopIssues:
+    if: github.repository == 'lepoco/wpfui'
     name: Display and label top issues.
     runs-on: ubuntu-latest
     steps:

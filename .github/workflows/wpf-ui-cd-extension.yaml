@@ -10,6 +10,7 @@ on:
 
 jobs:
   build:
+    if: github.repository == 'lepoco/wpfui'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4

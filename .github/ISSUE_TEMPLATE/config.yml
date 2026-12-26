@@ -1,11 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Documentation
+  - name: optimizerDuck issues
+    url: https://github.com/itsfatduck/optimizerDuck/issues
+    about: Report an issue with the fork or its use in optimizerDuck.
+  - name: Upstream WPF UI documentation
     url: https://wpfui.lepo.co/documentation/
-    about: Find out how WPF UI works.
-  - name: Tutorial
-    url: https://wpfui.lepo.co/documentation/tutorial
-    about: Having trouble with the basics? Check out the tutorial!
-  - name: lepo.co contact
-    url: https://lepo.co/contact
-    about: Do you want to establish business contact? Let us know.
+    about: Look up the original WPF UI controls and API.

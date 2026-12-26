@@ -1,4 +1,4 @@
-﻿The MIT License (MIT)
+The MIT License (MIT)
 
 Copyright (c) 2016 - present Microsoft Corporation
 
@@ -29,7 +29,7 @@ herein, whether by implication, estoppel or otherwise.
 
 
 
-SiadaWła
+
 %% typescript version 4.4.4 (https://github.com/microsoft/TypeScript)
 =========================================
 Copyright (c) Microsoft Corporation. All rights reserved.
@@ -412,3 +412,34 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SO
 =========================================
 END OF vscode-swift NOTICES AND INFORMATION
 
+%% Codicons in Monaco Editor 0.45.0
+=========================================
+The Gallery includes the unmodified Codicons 1.11 font from Visual Studio Code.
+Microsoft and contributors license the icons under CC BY 4.0.
+https://github.com/microsoft/vscode-codicons/blob/b2f19390fec5d4ce14e6f3842ab53f6e2ebe1f27/dist/codicon.ttf
+https://creativecommons.org/licenses/by/4.0/
+
+Visual Studio Code
+https://github.com/microsoft/vscode/tree/af28b32d7e553898b2a91af498b1fb666fdebe0c
+
+MIT License
+
+Copyright (c) 2015 - present Microsoft Corporation
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -1,6 +1,6 @@
 # Wpf.Ui.Abstractions
 
-Common interfaces and contracts for Wpf.Ui. Used to decouple core library features and enable extensibility.
+Navigation interfaces shared by the controls and dependency injection projects in [optimizerDuck Controls](../../README.md).
 
 ## Included types
 
@@ -12,4 +12,4 @@ Wpf.Ui.Abstractions.Controls.INavigationAware
 Wpf.Ui.Abstractions.Controls.NavigationAware
 ```
 
-Documentation can be found at <https://wpfui.lepo.co/>. We also have a [tutorial](https://wpfui.lepo.co/documentation/getting-started) over there for newcomers.
+The [upstream documentation](https://wpfui.lepo.co/) describes the original WPF UI library.

@@ -1,13 +1,5 @@
-# Security Policy
+# Reporting a security issue
 
-## Supported Versions
+For a problem in this fork or in optimizerDuck, send a private message to `itsfatduck` using the [optimizerDuck security contact](https://github.com/itsfatduck/optimizerDuck/blob/master/.github/SECURITY.md#method-2-discord-direct-message). Include the affected revision and steps to reproduce. Keep sensitive reports out of public issues.
 
-At the moment, the only supported version of the **WPF UI** is the newest one. You can find it on _NuGet_.  
-https://www.nuget.org/packages/wpf-ui/
-
-## Reporting a Vulnerability
-
-Security issues and bugs should be reported privately, by emailing support (at) lepo.co  
-lepo.co does not offer Bug Bounty for the **WPF UI** library.
-
-Please do not open issues for anything you think might have a security implication.
+For a vulnerability in the original WPF UI release, follow the [upstream security policy](https://github.com/lepoco/wpfui/security/policy).

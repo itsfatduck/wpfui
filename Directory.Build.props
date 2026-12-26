@@ -6,20 +6,20 @@
   <PropertyGroup>
     <Version>4.3.0</Version>
     <AssemblyVersion>4.3.0</AssemblyVersion>
+    <InformationalVersion>$(Version)-optimizerduck.1</InformationalVersion>
   </PropertyGroup>
   <PropertyGroup>
-    <Company>lepo.co</Company>
-    <Authors>lepo.co</Authors>
-    <Product>WPF-UI</Product>
+    <Company>itsfatduck</Company>
+    <Authors>Leszek Pomianowski and WPF UI Contributors, itsfatduck and contributors</Authors>
+    <Product>optimizerDuck Controls</Product>
     <CommonTags>ui;wpf;toolkit;fluent;navigation;controls;design;icons;uwp;xaml;xamarin;theme;winui;mvvm;mvc;core;web;webview;dotnet;desktop;wpf-ui</CommonTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
-    <Copyright>Copyright (C) 2021-2026 Leszek Pomianowski and WPF UI Contributors</Copyright>
-    <PackageProjectUrl>https://github.com/lepoco/wpfui</PackageProjectUrl>
-    <PackageReleaseNotes>https://github.com/lepoco/wpfui/releases</PackageReleaseNotes>
-    <PackageIcon>Icon.png</PackageIcon>
-    <PackageIconUrl>https://github.com/lepoco/wpfui/main/build/nuget.png</PackageIconUrl>
-    <RepositoryBranch>main</RepositoryBranch>
+    <Copyright>Copyright (C) 2021-2026 Leszek Pomianowski and WPF UI Contributors. Modifications (C) 2026 itsfatduck and contributors.</Copyright>
+    <RepositoryUrl>https://github.com/itsfatduck/wpfui</RepositoryUrl>
+    <RepositoryBranch>optimizerduck</RepositoryBranch>
+    <PackageProjectUrl>$(RepositoryUrl)/tree/$(RepositoryBranch)</PackageProjectUrl>
+    <PackageReleaseNotes>$(RepositoryUrl)/commits/$(RepositoryBranch)</PackageReleaseNotes>
     <RepositoryType>git</RepositoryType>
   </PropertyGroup>
   <ItemGroup>
@@ -63,21 +63,18 @@
     >
   </PropertyGroup>
   <PropertyGroup>
-    <IsPackable>true</IsPackable>
+    <IsPackable>false</IsPackable>
     <IsPublishable>true</IsPublishable>
     <ContinuousIntegrationBuild>$(TF_BUILD)</ContinuousIntegrationBuild>
   </PropertyGroup>
-  <!-- Limit local project references to the app's targets, including temporary WPF projects.
-       The standalone solution retains its own package, signing and multi-target settings. -->
+  <!-- Limit project references to the app's targets, including temporary WPF projects. -->
   <PropertyGroup Condition="Exists('$(MSBuildThisFileDirectory)../../optimizerDuck.slnx')
                             and '$(SolutionName)' != 'Wpf.Ui'
                             and (Exists('$(MSBuildProjectDirectory)/Wpf.Ui.csproj')
                               or Exists('$(MSBuildProjectDirectory)/Wpf.Ui.Abstractions.csproj')
                               or Exists('$(MSBuildProjectDirectory)/Wpf.Ui.DependencyInjection.csproj'))">
     <_OptimizerDuckBuild>true</_OptimizerDuckBuild>
-    <IsPackable>false</IsPackable>
     <IsPublishable>false</IsPublishable>
-    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
     <SourceLinkEnabled>false</SourceLinkEnabled>
   </PropertyGroup>
   <PropertyGroup Condition="'$(IsBelowNet8)' == 'false'">
@@ -92,7 +89,6 @@
     </When>
     <Otherwise>
       <PropertyGroup>
-        <IsPackable>false</IsPackable>
         <IsPublishable>false</IsPublishable>
         <NoWarn>$(NoWarn);CS8002;SA0001</NoWarn>
       </PropertyGroup>

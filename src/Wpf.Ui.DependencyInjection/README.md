@@ -1,6 +1,6 @@
 # Wpf.Ui.DependencyInjection
 
-DI implementation for Wpf.Ui. Used to decouple core library features and enable extensibility.
+Page resolution through dependency injection for [optimizerDuck Controls](../../README.md).
 
 ## Included types
 
@@ -8,4 +8,4 @@ DI implementation for Wpf.Ui. Used to decouple core library features and enable 
 Wpf.Ui.DependencyInjection.DependencyInjectionNavigationViewPageProvider
 ```
 
-Documentation can be found at <https://wpfui.lepo.co/>. We also have a [tutorial](https://wpfui.lepo.co/documentation/getting-started) over there for newcomers.
+The [upstream documentation](https://wpfui.lepo.co/) describes the original WPF UI library.
