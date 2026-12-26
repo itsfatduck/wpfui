@@ -102,6 +102,7 @@
                                         CanContentScroll="{TemplateBinding ScrollViewer.CanContentScroll}"
                                         HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
                                         IsDeferredScrollingEnabled="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}"
+                                        IsTabStop="True"
                                         VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
                                         <ContentPresenter
                                             HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
@@ -184,6 +185,13 @@
                     </Grid>
 
                     <ControlTemplate.Triggers>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition SourceName="PART_ContentScroll" Property="ScrollViewer.ScrollableHeight" Value="0" />
+                                <Condition SourceName="PART_ContentScroll" Property="ScrollViewer.ScrollableWidth" Value="0" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="PART_ContentScroll" Property="IsTabStop" Value="False" />
+                        </MultiTrigger>
                         <Trigger Property="IsPrimaryButtonEnabled" Value="False">
                             <Setter TargetName="PrimaryColumn" Property="Width" Value="0" />
                         </Trigger>

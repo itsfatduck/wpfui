@@ -132,6 +132,63 @@ public class ContentDialogFocusTests
             Assert.Equal(offset, viewer.VerticalOffset);
         });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Tab_ReachesScrollableContentOnlyWhileItOverflows(bool horizontal) =>
+        ControlTestWindow.RunWithFocusAsync(async window =>
+        {
+            window.Width = 640;
+            window.Height = 480;
+            Motion.SetIsEnabled(window, false);
+            var host = new ContentDialogHost();
+            window.Content = host;
+            var content = new Border { Width = 24, Height = 24 };
+            var dialog = new ContentDialog(host) { Content = content, CloseButtonText = "Close" };
+            if (horizontal)
+            {
+                ScrollViewer.SetHorizontalScrollBarVisibility(dialog, ScrollBarVisibility.Auto);
+            }
+
+            Task<ContentDialogResult> showing = dialog.ShowAsync(TestContext.Current.CancellationToken);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+            var viewer = (ScrollViewer)dialog.Template.FindName("PART_ContentScroll", dialog);
+            var close = (Button)dialog.Template.FindName("CloseButton", dialog);
+            Assert.False(viewer.IsTabStop);
+            Assert.Same(close, Keyboard.FocusedElement);
+
+            DependencyProperty dimension = horizontal
+                ? FrameworkElement.WidthProperty
+                : FrameworkElement.HeightProperty;
+            content.SetValue(dimension, 1200d);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.True((horizontal ? viewer.ScrollableWidth : viewer.ScrollableHeight) > 0);
+            Assert.True(close.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)));
+            Assert.Same(viewer, Keyboard.FocusedElement);
+            viewer.RaiseEvent(
+                new KeyEventArgs(
+                    Keyboard.PrimaryDevice,
+                    PresentationSource.FromVisual(viewer),
+                    Environment.TickCount,
+                    horizontal ? Key.End : Key.PageDown
+                )
+                {
+                    RoutedEvent = Keyboard.KeyDownEvent,
+                }
+            );
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.True((horizontal ? viewer.HorizontalOffset : viewer.VerticalOffset) > 0);
+
+            content.SetValue(dimension, 24d);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.False(viewer.IsTabStop);
+            Assert.True(viewer.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)));
+            Assert.Same(close, Keyboard.FocusedElement);
+            dialog.Hide();
+            Assert.Equal(ContentDialogResult.None, await showing);
+        });
+
     [Fact]
     public Task ReopeningAfterAwaitAtInputPriority_KeepsFocusAndBindingsUntilLastClose() =>
         ControlTestWindow.RunWithFocusAsync(async window =>
