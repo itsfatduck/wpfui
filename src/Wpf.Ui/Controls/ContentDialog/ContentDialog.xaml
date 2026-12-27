@@ -10,6 +10,13 @@
     <CornerRadius x:Key="DialogOverlayCornerRadius">8,8,0,0</CornerRadius>
     <CornerRadius x:Key="DialogFooterCornerRadius">0,0,8,8</CornerRadius>
 
+    <DataTemplate x:Key="ContentDialogButtonLabelTemplate">
+        <AccessText
+            Text="{Binding}"
+            TextAlignment="Center"
+            TextWrapping="Wrap" />
+    </DataTemplate>
+
     <Style TargetType="{x:Type controls:ContentDialog}">
         <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
         <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
@@ -43,9 +50,10 @@
 
                         <Border
                             x:Name="DialogSurface"
-                            MaxWidth="{TemplateBinding DialogWidth}"
-                            MaxHeight="{TemplateBinding DialogHeight}"
+                            MaxWidth="{TemplateBinding DialogMaxWidth}"
+                            MaxHeight="{TemplateBinding DialogMaxHeight}"
                             Margin="{TemplateBinding DialogMargin}"
+                            HorizontalAlignment="Center"
                             VerticalAlignment="Center"
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
@@ -70,116 +78,124 @@
                                     <RowDefinition Height="*" />
                                     <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
-                                <Border Background="{DynamicResource ContentDialogTopOverlay}" CornerRadius="{StaticResource DialogOverlayCornerRadius}" />
-                                <Grid
-                                    Grid.Row="0"
-                                    Margin="24,10"
-                                    Focusable="False">
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="*" />
-                                    </Grid.RowDefinitions>
+                                <Border
+                                    x:Name="DialogOverlay"
+                                    Background="{DynamicResource ContentDialogTopOverlay}"
+                                    CornerRadius="{StaticResource DialogOverlayCornerRadius}" />
+                                <controls:PassiveScrollViewer
+                                    x:Name="PART_ContentScroll"
+                                    CanContentScroll="{TemplateBinding ScrollViewer.CanContentScroll}"
+                                    HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                    IsDeferredScrollingEnabled="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}"
+                                    IsTabStop="True"
+                                    VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+                                    <Grid Margin="{TemplateBinding Padding}">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" />
+                                        </Grid.RowDefinitions>
 
-                                    <ContentPresenter
-                                        Grid.Row="0"
-                                        Margin="0,12,0,0"
-                                        Content="{TemplateBinding Title}"
-                                        ContentTemplate="{TemplateBinding TitleTemplate}"
-                                        TextBlock.FontSize="20"
-                                        TextBlock.FontWeight="SemiBold">
-                                        <ContentPresenter.Resources>
-                                            <Style BasedOn="{StaticResource {x:Type TextBlock}}" TargetType="{x:Type TextBlock}">
-                                                <Setter Property="TextWrapping" Value="WrapWithOverflow" />
-                                            </Style>
-                                        </ContentPresenter.Resources>
-                                    </ContentPresenter>
-
-                                    <controls:PassiveScrollViewer
-                                        x:Name="PART_ContentScroll"
-                                        Grid.Row="1"
-                                        Margin="0,20"
-                                        Padding="0,0,12,0"
-                                        CanContentScroll="{TemplateBinding ScrollViewer.CanContentScroll}"
-                                        HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
-                                        IsDeferredScrollingEnabled="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}"
-                                        IsTabStop="True"
-                                        VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
                                         <ContentPresenter
-                                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                                            Content="{TemplateBinding Content}"
-                                            ContentTemplate="{TemplateBinding ContentTemplate}"
-                                            ContentTemplateSelector="{TemplateBinding ContentTemplateSelector}">
+                                            x:Name="TitleContentPresenter"
+                                            Margin="0,0,0,12"
+                                            Content="{TemplateBinding Title}"
+                                            ContentTemplate="{TemplateBinding TitleTemplate}"
+                                            TextElement.FontSize="20"
+                                            TextElement.FontWeight="SemiBold">
                                             <ContentPresenter.Resources>
-                                                <Style BasedOn="{StaticResource {x:Type TextBlock}}" TargetType="{x:Type TextBlock}">
-                                                    <Setter Property="TextWrapping" Value="WrapWithOverflow" />
-                                                    <Setter Property="TextAlignment" Value="Justify" />
-                                                    <Setter Property="FontSize" Value="14" />
+                                                <Style TargetType="{x:Type TextBlock}">
+                                                    <Setter Property="TextWrapping" Value="Wrap" />
                                                 </Style>
                                             </ContentPresenter.Resources>
                                         </ContentPresenter>
-                                    </controls:PassiveScrollViewer>
-                                </Grid>
 
-                                <Border
-                                    Grid.Row="1"
-                                    Padding="{TemplateBinding Padding}"
-                                    HorizontalAlignment="Stretch"
-                                    VerticalAlignment="Bottom"
-                                    BorderBrush="{DynamicResource ContentDialogSeparatorBorderBrush}"
-                                    BorderThickness="0,1,0,0"
-                                    CornerRadius="{DynamicResource DialogFooterCornerRadius}"
-                                    Focusable="False"
-                                    Visibility="{TemplateBinding IsFooterVisible, Converter={StaticResource BoolToVisibilityConverter}}">
-
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition x:Name="PrimaryColumn" Width="*" />
-                                            <ColumnDefinition x:Name="FirstSpacer" Width="8" />
-                                            <ColumnDefinition x:Name="SecondaryColumn" Width="*" />
-                                            <ColumnDefinition x:Name="SecondSpacer" Width="8" />
-                                            <ColumnDefinition x:Name="CloseColumn" Width="*" />
-                                        </Grid.ColumnDefinitions>
-
-                                        <controls:Button
-                                            x:Name="PrimaryButton"
-                                            Grid.Column="0"
-                                            HorizontalAlignment="Stretch"
-                                            Appearance="{TemplateBinding PrimaryButtonAppearance}"
-                                            Command="{Binding RelativeSource={RelativeSource AncestorType={x:Type controls:ContentDialog}}, Mode=OneTime, Path=TemplateButtonCommand}"
-                                            CommandParameter="{x:Static controls:ContentDialogButton.Primary}"
-                                            Content="{TemplateBinding PrimaryButtonText}"
-                                            Icon="{TemplateBinding PrimaryButtonIcon}"
-                                            IsDefault="{TemplateBinding DefaultButton, Converter={StaticResource EnumToBoolConverter}, ConverterParameter={x:Static controls:ContentDialogButton.Primary}}"
-                                            IsEnabled="{TemplateBinding IsPrimaryButtonEnabled}"
-                                            Visibility="{TemplateBinding IsPrimaryButtonEnabled, Converter={StaticResource BoolToVisibilityConverter}}" />
-
-                                        <controls:Button
-                                            x:Name="SecondaryButton"
-                                            Grid.Column="2"
-                                            HorizontalAlignment="Stretch"
-                                            Appearance="{TemplateBinding SecondaryButtonAppearance}"
-                                            Command="{Binding RelativeSource={RelativeSource AncestorType={x:Type controls:ContentDialog}}, Mode=OneTime, Path=TemplateButtonCommand}"
-                                            CommandParameter="{x:Static controls:ContentDialogButton.Secondary}"
-                                            Content="{TemplateBinding SecondaryButtonText}"
-                                            Icon="{TemplateBinding SecondaryButtonIcon}"
-                                            IsDefault="{TemplateBinding DefaultButton, Converter={StaticResource EnumToBoolConverter}, ConverterParameter={x:Static controls:ContentDialogButton.Secondary}}"
-                                            IsEnabled="{TemplateBinding IsSecondaryButtonEnabled}"
-                                            Visibility="{TemplateBinding IsSecondaryButtonEnabled, Converter={StaticResource BoolToVisibilityConverter}}" />
-
-                                        <controls:Button
-                                            x:Name="CloseButton"
-                                            Grid.Column="4"
-                                            HorizontalAlignment="Stretch"
-                                            Appearance="{TemplateBinding CloseButtonAppearance}"
-                                            Command="{Binding RelativeSource={RelativeSource AncestorType={x:Type controls:ContentDialog}}, Mode=OneTime, Path=TemplateButtonCommand}"
-                                            CommandParameter="{x:Static controls:ContentDialogButton.Close}"
-                                            Content="{TemplateBinding CloseButtonText}"
-                                            Icon="{TemplateBinding CloseButtonIcon}"
-                                            IsCancel="True"
-                                            IsDefault="{TemplateBinding DefaultButton, Converter={StaticResource EnumToBoolConverter}, ConverterParameter={x:Static controls:ContentDialogButton.Close}}" />
+                                        <ContentPresenter
+                                            x:Name="BodyContentPresenter"
+                                            Grid.Row="1"
+                                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                            Content="{TemplateBinding Content}"
+                                            ContentStringFormat="{TemplateBinding ContentStringFormat}"
+                                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                                            ContentTemplateSelector="{TemplateBinding ContentTemplateSelector}">
+                                            <ContentPresenter.Resources>
+                                                <Style TargetType="{x:Type TextBlock}">
+                                                    <Setter Property="TextWrapping" Value="Wrap" />
+                                                </Style>
+                                            </ContentPresenter.Resources>
+                                        </ContentPresenter>
                                     </Grid>
-                                </Border>
+                                </controls:PassiveScrollViewer>
+
+                                <controls:PassiveScrollViewer
+                                    x:Name="PART_CommandScroll"
+                                    Grid.Row="1"
+                                    HorizontalScrollBarVisibility="Disabled"
+                                    IsTabStop="True"
+                                    VerticalScrollBarVisibility="Auto"
+                                    Visibility="{TemplateBinding IsFooterVisible, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <Border
+                                        x:Name="CommandSpace"
+                                        Padding="{TemplateBinding Padding}"
+                                        HorizontalAlignment="Stretch"
+                                        VerticalAlignment="Bottom"
+                                        BorderBrush="{DynamicResource ContentDialogSeparatorBorderBrush}"
+                                        BorderThickness="0,1,0,0"
+                                        CornerRadius="{DynamicResource DialogFooterCornerRadius}"
+                                        Focusable="False">
+
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition x:Name="PrimaryColumn" Width="*" />
+                                                <ColumnDefinition x:Name="FirstSpacer" Width="8" />
+                                                <ColumnDefinition x:Name="SecondaryColumn" Width="*" />
+                                                <ColumnDefinition x:Name="SecondSpacer" Width="8" />
+                                                <ColumnDefinition x:Name="CloseColumn" Width="*" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <controls:Button
+                                                x:Name="PrimaryButton"
+                                                Grid.Column="0"
+                                                HorizontalAlignment="Stretch"
+                                                Appearance="{TemplateBinding PrimaryButtonAppearance}"
+                                                Command="{Binding RelativeSource={RelativeSource AncestorType={x:Type controls:ContentDialog}}, Mode=OneTime, Path=TemplateButtonCommand}"
+                                                CommandParameter="{x:Static controls:ContentDialogButton.Primary}"
+                                                Content="{TemplateBinding PrimaryButtonText}"
+                                                ContentTemplate="{StaticResource ContentDialogButtonLabelTemplate}"
+                                                Icon="{TemplateBinding PrimaryButtonIcon}"
+                                                IsDefault="{TemplateBinding DefaultButton, Converter={StaticResource EnumToBoolConverter}, ConverterParameter={x:Static controls:ContentDialogButton.Primary}}"
+                                                IsEnabled="{TemplateBinding IsPrimaryButtonEnabled}"
+                                                Visibility="{TemplateBinding IsPrimaryButtonEnabled, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+                                            <controls:Button
+                                                x:Name="SecondaryButton"
+                                                Grid.Column="2"
+                                                HorizontalAlignment="Stretch"
+                                                Appearance="{TemplateBinding SecondaryButtonAppearance}"
+                                                Command="{Binding RelativeSource={RelativeSource AncestorType={x:Type controls:ContentDialog}}, Mode=OneTime, Path=TemplateButtonCommand}"
+                                                CommandParameter="{x:Static controls:ContentDialogButton.Secondary}"
+                                                Content="{TemplateBinding SecondaryButtonText}"
+                                                ContentTemplate="{StaticResource ContentDialogButtonLabelTemplate}"
+                                                Icon="{TemplateBinding SecondaryButtonIcon}"
+                                                IsDefault="{TemplateBinding DefaultButton, Converter={StaticResource EnumToBoolConverter}, ConverterParameter={x:Static controls:ContentDialogButton.Secondary}}"
+                                                IsEnabled="{TemplateBinding IsSecondaryButtonEnabled}"
+                                                Visibility="{TemplateBinding IsSecondaryButtonEnabled, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+                                            <controls:Button
+                                                x:Name="CloseButton"
+                                                Grid.Column="4"
+                                                HorizontalAlignment="Stretch"
+                                                Appearance="{TemplateBinding CloseButtonAppearance}"
+                                                Command="{Binding RelativeSource={RelativeSource AncestorType={x:Type controls:ContentDialog}}, Mode=OneTime, Path=TemplateButtonCommand}"
+                                                CommandParameter="{x:Static controls:ContentDialogButton.Close}"
+                                                Content="{TemplateBinding CloseButtonText}"
+                                                ContentTemplate="{StaticResource ContentDialogButtonLabelTemplate}"
+                                                Icon="{TemplateBinding CloseButtonIcon}"
+                                                IsCancel="True"
+                                                IsDefault="{TemplateBinding DefaultButton, Converter={StaticResource EnumToBoolConverter}, ConverterParameter={x:Static controls:ContentDialogButton.Close}}" />
+                                        </Grid>
+                                    </Border>
+                                </controls:PassiveScrollViewer>
                             </Grid>
                         </Border>
                     </Grid>
@@ -187,13 +203,58 @@
                     <ControlTemplate.Triggers>
                         <MultiTrigger>
                             <MultiTrigger.Conditions>
+                                <Condition Property="Title" Value="{x:Null}" />
+                                <Condition Property="TitleTemplate" Value="{x:Null}" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="TitleContentPresenter" Property="Visibility" Value="Collapsed" />
+                        </MultiTrigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="Title" Value="" />
+                                <Condition Property="TitleTemplate" Value="{x:Null}" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="TitleContentPresenter" Property="Visibility" Value="Collapsed" />
+                        </MultiTrigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="Content" Value="{x:Null}" />
+                                <Condition Property="ContentTemplate" Value="{x:Null}" />
+                                <Condition Property="ContentTemplateSelector" Value="{x:Null}" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="BodyContentPresenter" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="TitleContentPresenter" Property="Margin" Value="0" />
+                        </MultiTrigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="Content" Value="" />
+                                <Condition Property="ContentStringFormat" Value="{x:Null}" />
+                                <Condition Property="ContentTemplate" Value="{x:Null}" />
+                                <Condition Property="ContentTemplateSelector" Value="{x:Null}" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="BodyContentPresenter" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="TitleContentPresenter" Property="Margin" Value="0" />
+                        </MultiTrigger>
+                        <Trigger Property="IsFooterVisible" Value="False">
+                            <Setter TargetName="DialogOverlay" Property="CornerRadius" Value="{Binding CornerRadius, ElementName=DialogSurface}" />
+                        </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
                                 <Condition SourceName="PART_ContentScroll" Property="ScrollViewer.ScrollableHeight" Value="0" />
                                 <Condition SourceName="PART_ContentScroll" Property="ScrollViewer.ScrollableWidth" Value="0" />
                             </MultiTrigger.Conditions>
                             <Setter TargetName="PART_ContentScroll" Property="IsTabStop" Value="False" />
                         </MultiTrigger>
+                        <Trigger SourceName="PART_CommandScroll" Property="ScrollViewer.ScrollableHeight" Value="0">
+                            <Setter TargetName="PART_CommandScroll" Property="IsTabStop" Value="False" />
+                        </Trigger>
+                        <Trigger SourceName="PART_CommandScroll" Property="ScrollViewer.ComputedVerticalScrollBarVisibility" Value="Visible">
+                            <Setter TargetName="PrimaryButton" Property="VerticalAlignment" Value="Top" />
+                            <Setter TargetName="SecondaryButton" Property="VerticalAlignment" Value="Top" />
+                            <Setter TargetName="CloseButton" Property="VerticalAlignment" Value="Top" />
+                        </Trigger>
                         <Trigger Property="IsPrimaryButtonEnabled" Value="False">
                             <Setter TargetName="PrimaryColumn" Property="Width" Value="0" />
+                            <Setter TargetName="FirstSpacer" Property="Width" Value="0" />
                         </Trigger>
                         <Trigger Property="IsSecondaryButtonEnabled" Value="False">
                             <Setter TargetName="FirstSpacer" Property="Width" Value="0" />
@@ -214,10 +275,6 @@
                         <Trigger Property="SecondaryButtonText" Value="">
                             <Setter Property="IsSecondaryButtonEnabled" Value="False" />
                         </Trigger>
-                        <!--
-                            If primary button is disabled and the dialog default is not Close,
-                            make the CloseButton the default button so Enter activates it.
-                        -->
                         <MultiTrigger>
                             <MultiTrigger.Conditions>
                                 <Condition Property="IsPrimaryButtonEnabled" Value="False" />
@@ -227,7 +284,7 @@
                         </MultiTrigger>
                         <MultiTrigger>
                             <MultiTrigger.Conditions>
-                                <Condition Property="IsPrimaryButtonEnabled" Value="False" />
+                                <Condition Property="IsSecondaryButtonEnabled" Value="False" />
                                 <Condition Property="DefaultButton" Value="{x:Static controls:ContentDialogButton.Secondary}" />
                             </MultiTrigger.Conditions>
                             <Setter TargetName="CloseButton" Property="IsDefault" Value="True" />

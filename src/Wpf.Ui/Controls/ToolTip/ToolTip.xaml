@@ -11,13 +11,14 @@
     xmlns:controls="clr-namespace:Wpf.Ui.Controls">
 
     <Style x:Key="DefaultToolTipStyle" TargetType="{x:Type ToolTip}">
-        <Setter Property="MaxWidth" Value="260" />
+        <Setter Property="MaxWidth" Value="320" />
+        <Setter Property="Padding" Value="9,6,9,8" />
+        <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Height" Value="Auto" />
         <Setter Property="Width" Value="Auto" />
         <Setter Property="TextElement.FontSize" Value="12" />
         <Setter Property="TextElement.FontWeight" Value="Normal" />
         <Setter Property="TextBlock.LineHeight" Value="16" />
-        <Setter Property="TextBlock.TextAlignment" Value="Justify" />
         <Setter Property="TextElement.Foreground" Value="{DynamicResource ToolTipForeground}" />
         <Setter Property="Foreground" Value="{DynamicResource ToolTipForeground}" />
         <Setter Property="Background" Value="{DynamicResource ToolTipBackground}" />
@@ -33,11 +34,11 @@
                             Width="{TemplateBinding Width}"
                             Height="{TemplateBinding Height}"
                             MaxWidth="{TemplateBinding MaxWidth}"
-                            Padding="8"
+                            Padding="{TemplateBinding Padding}"
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="4"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{DynamicResource ControlCornerRadius}"
                             SnapsToDevicePixels="True">
                             <Border.Effect>
                                 <DropShadowEffect
@@ -48,12 +49,11 @@
                                     Color="#202020" />
                             </Border.Effect>
                             <ContentPresenter
-                                Margin="4"
                                 HorizontalAlignment="Left"
                                 VerticalAlignment="Top">
                                 <ContentPresenter.Resources>
                                     <Style TargetType="{x:Type TextBlock}">
-                                        <Setter Property="TextWrapping" Value="WrapWithOverflow" />
+                                        <Setter Property="TextWrapping" Value="Wrap" />
                                     </Style>
                                 </ContentPresenter.Resources>
                             </ContentPresenter>

@@ -14,7 +14,7 @@
     xmlns:controls="clr-namespace:Wpf.Ui.Controls">
 
     <Thickness x:Key="HyperlinkButtonPadding">11,5,11,6</Thickness>
-    <Thickness x:Key="HyperlinkButtonBorderThemeThickness">0</Thickness>
+    <Thickness x:Key="HyperlinkButtonBorderThemeThickness">1</Thickness>
     <Thickness x:Key="HyperlinkButtonIconMargin">0,0,8,0</Thickness>
 
     <Style x:Key="DefaultUiHyperlinkButtonStyle" TargetType="{x:Type controls:HyperlinkButton}">

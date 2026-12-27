@@ -16,9 +16,9 @@
     xmlns:system="clr-namespace:System;assembly=System.Runtime"
     xmlns:animations="clr-namespace:Wpf.Ui.Animations">
 
-    <Thickness x:Key="ExpanderPadding">11,11,11,11</Thickness>
+    <Thickness x:Key="ExpanderPadding">16,6</Thickness>
     <Thickness x:Key="ExpanderBorderThemeThickness">1</Thickness>
-    <system:Double x:Key="ExpanderChevronSize">16.0</system:Double>
+    <system:Double x:Key="ExpanderChevronSize">12.0</system:Double>
 
     <ControlTemplate x:Key="DefaultExpanderToggleButtonStyle" TargetType="{x:Type ToggleButton}">
         <Border Padding="{TemplateBinding Padding}" Background="Transparent">
@@ -32,13 +32,15 @@
                     Grid.Column="0"
                     HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                     VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                    Content="{TemplateBinding Content}"
+                    ContentSource="Content"
                     TextElement.FontSize="{TemplateBinding FontSize}" />
                 <Grid
                     x:Name="ChevronGrid"
                     animations:AnimationProperties.AnimationTagValue="0"
                     Grid.Column="1"
-                    Margin="0"
+                    Width="32"
+                    Height="32"
+                    Margin="20,0,0,0"
                     VerticalAlignment="Center"
                     Background="Transparent"
                     RenderTransformOrigin="0.5, 0.5">
@@ -47,6 +49,8 @@
                     </Grid.RenderTransform>
                     <controls:SymbolIcon
                         x:Name="ControlChevronIcon"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
                         FontSize="{StaticResource ExpanderChevronSize}"
                         Foreground="{TemplateBinding Foreground}"
                         Symbol="ChevronDown24" />
@@ -149,6 +153,7 @@
                     <DockPanel>
                         <Border
                             x:Name="ToggleButtonBorder"
+                            MinHeight="48"
                             DockPanel.Dock="Top"
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
@@ -163,6 +168,9 @@
                                 HorizontalContentAlignment="Stretch"
                                 VerticalContentAlignment="Center"
                                 Content="{TemplateBinding Header}"
+                                ContentStringFormat="{TemplateBinding HeaderStringFormat}"
+                                ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                ContentTemplateSelector="{TemplateBinding HeaderTemplateSelector}"
                                 FontSize="{TemplateBinding FontSize}"
                                 Foreground="{TemplateBinding Foreground}"
                                 IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"

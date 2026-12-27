@@ -7,6 +7,7 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Threading;
 using CardExpander = Wpf.Ui.Controls.CardExpander;
@@ -16,6 +17,60 @@ namespace Wpf.Ui.UnitTests.Controls;
 
 public class ExpanderTests
 {
+    [Fact]
+    public Task Header_HonorsCustomExpanderPadding() =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            var expander = new Expander { Header = "Details", Padding = new Thickness(3, 7, 9, 11) };
+            window.Content = expander;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+            var toggle = (ToggleButton)expander.Template.FindName("HeaderSite", expander);
+            Assert.Equal(expander.Padding, toggle.Padding);
+
+            var source = new Border();
+            expander.SetBinding(
+                Control.PaddingProperty,
+                new Binding(nameof(Border.Padding)) { Source = source }
+            );
+            foreach (int padding in new[] { 15, 16, 17 })
+            {
+                source.Padding = new Thickness(padding);
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                Assert.Equal(source.Padding, toggle.Padding);
+            }
+        });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Header_FillsMinimumHeightAndGrowsWithCustomTemplate(bool card) =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            window.Height = 240;
+            Expander expander = card ? new CardExpander() : new Expander();
+            expander.Header = "Details";
+            window.Content = expander;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+            var header = (Border)expander.Template.FindName("ToggleButtonBorder", expander);
+            ToggleButton toggle = Assert.IsType<ToggleButton>(header.Child);
+            Assert.InRange(header.ActualHeight, 47, 49);
+            foreach (double y in new[] { 3.0, header.ActualHeight - 3 })
+            {
+                Visual hit = Assert.IsAssignableFrom<Visual>(header.InputHitTest(new Point(8, y)));
+                Assert.True(hit == toggle || toggle.IsAncestorOf(hit));
+            }
+
+            var template = new FrameworkElementFactory(typeof(Border));
+            template.SetValue(FrameworkElement.HeightProperty, 72.0);
+            expander.HeaderTemplate = new DataTemplate { VisualTree = template };
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+            Assert.True(header.ActualHeight >= 72);
+            Assert.True(toggle.ActualHeight >= 72);
+        });
+
     [Theory]
     [InlineData(ExpandDirection.Down)]
     [InlineData(ExpandDirection.Up)]

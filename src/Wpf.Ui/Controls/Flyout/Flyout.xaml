@@ -19,7 +19,7 @@
         <Setter Property="Margin" Value="0" />
         <Setter Property="MinWidth" Value="20" />
         <Setter Property="MinHeight" Value="20" />
-        <Setter Property="Padding" Value="12" />
+        <Setter Property="Padding" Value="16,15,16,17" />
         <Setter Property="VerticalAlignment" Value="Bottom" />
         <Setter Property="HorizontalAlignment" Value="Left" />
         <Setter Property="VerticalContentAlignment" Value="Stretch" />

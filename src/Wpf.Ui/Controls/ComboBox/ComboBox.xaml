@@ -16,10 +16,10 @@
     xmlns:controls="clr-namespace:Wpf.Ui.Controls"
     xmlns:system="clr-namespace:System;assembly=System.Runtime">
 
-    <Thickness x:Key="ComboBoxPadding">10,8,10,8</Thickness>
+    <Thickness x:Key="ComboBoxPadding">11,5,0,6</Thickness>
     <Thickness x:Key="ComboBoxBorderThemeThickness">1,1,1,1</Thickness>
     <Thickness x:Key="ComboBoxAccentBorderThemeThickness">0,0,0,2</Thickness>
-    <Thickness x:Key="ComboBoxChevronMargin">8,0,10,0</Thickness>
+    <Thickness x:Key="ComboBoxChevronMargin">13,0,14,0</Thickness>
     <Thickness x:Key="ComboBoxItemMargin">6,4,6,0</Thickness>
     <Thickness x:Key="ComboBoxItemContentMargin">10,8,8,8</Thickness>
     <system:Double x:Key="ComboBoxChevronSize">11.0</system:Double>
@@ -199,7 +199,7 @@
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="{TemplateBinding Border.CornerRadius}">
-                            <Grid HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+                            <Grid>
                                 <!--
                                     Funky grid - because:
                                     Chevron is over Presenter, ToggleButton is over Chevron, TextBox is over ToggleButton.
@@ -210,7 +210,11 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <Grid Grid.Column="0" Margin="{TemplateBinding Padding}">
+                                    <Grid
+                                        Grid.Column="0"
+                                        Margin="{TemplateBinding Padding}"
+                                        HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
                                         <TextBlock
                                             x:Name="Placeholder"
                                             VerticalAlignment="Center"
@@ -257,7 +261,11 @@
                                             IsChecked="{Binding Path=IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
                                             Style="{StaticResource DefaultComboBoxToggleButtonStyle}" />
                                     </Grid>
-                                    <Grid Grid.Column="0" Margin="{TemplateBinding Padding}">
+                                    <Grid
+                                        Grid.Column="0"
+                                        Margin="{TemplateBinding Padding}"
+                                        HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
                                         <TextBox
                                             x:Name="PART_EditableTextBox"
                                             HorizontalAlignment="Stretch"

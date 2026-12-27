@@ -14,12 +14,12 @@
     xmlns:controls="clr-namespace:Wpf.Ui.Controls"
     xmlns:system="clr-namespace:System;assembly=System.Runtime">
 
-    <Thickness x:Key="CardActionPadding">14,16,14,16</Thickness>
+    <Thickness x:Key="CardActionPadding">16,12</Thickness>
     <Thickness x:Key="CardActionBorderThemeThickness">1</Thickness>
-    <Thickness x:Key="CardActionIconMargin">0,0,14,0</Thickness>
-    <Thickness x:Key="CardActionChevronMargin">4,0,0,0</Thickness>
-    <system:Double x:Key="CardActionIconSize">24.0</system:Double>
-    <system:Double x:Key="CardActionChevronSize">16.0</system:Double>
+    <Thickness x:Key="CardActionIconMargin">0,0,16,0</Thickness>
+    <Thickness x:Key="CardActionChevronMargin">16,0,0,0</Thickness>
+    <system:Double x:Key="CardActionIconSize">20.0</system:Double>
+    <system:Double x:Key="CardActionChevronSize">12.0</system:Double>
 
     <Style x:Key="DefaultUiCardActionStyle" TargetType="{x:Type controls:CardAction}">
         <!--  Universal WPF UI focus  -->
@@ -77,7 +77,7 @@
                                 x:Name="ContentPresenter"
                                 Grid.Column="1"
                                 VerticalAlignment="Center"
-                                Content="{TemplateBinding Content}"
+                                ContentSource="Content"
                                 TextElement.Foreground="{TemplateBinding Foreground}" />
 
                             <controls:SymbolIcon
@@ -94,6 +94,9 @@
                             <Setter Property="Background" Value="{DynamicResource CardBackgroundPointerOver}" />
                             <Setter Property="BorderBrush" Value="{DynamicResource ControlElevationBorderBrush}" />
                             <Setter Property="Foreground" Value="{DynamicResource CardForegroundPointerOver}" />
+                        </Trigger>
+                        <Trigger Property="FlowDirection" Value="RightToLeft">
+                            <Setter TargetName="ChevronIcon" Property="Symbol" Value="ChevronLeft24" />
                         </Trigger>
                         <Trigger Property="IsChevronVisible" Value="False">
                             <Setter TargetName="ChevronIcon" Property="Visibility" Value="Collapsed" />

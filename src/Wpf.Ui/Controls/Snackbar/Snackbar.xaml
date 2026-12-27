@@ -16,7 +16,11 @@
         <Setter Property="Background" Value="{DynamicResource SnackBarBackground}" />
         <Setter Property="BorderBrush" Value="{DynamicResource SnackBarBorderBrush}" />
         <Setter Property="Margin" Value="24" />
-        <Setter Property="MinHeight" Value="68" />
+        <Setter Property="Padding" Value="16,0,0,0" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Border.CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="MinHeight" Value="48" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="KeyboardNavigation.IsTabStop" Value="False" />
         <Setter Property="VerticalAlignment" Value="Bottom" />
@@ -36,12 +40,12 @@
                         <Border
                             x:Name="CardBorder"
                             MinHeight="{TemplateBinding MinHeight}"
-                            Padding="12"
+                            Padding="{TemplateBinding Padding}"
                             VerticalAlignment="Bottom"
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="4"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding Border.CornerRadius}"
                             RenderTransform="{TemplateBinding SlideTransform}"
                             Visibility="{TemplateBinding Visibility}">
                             <Border.Effect>
@@ -62,13 +66,16 @@
                                 <ContentPresenter
                                     x:Name="CardIcon"
                                     Grid.Column="0"
-                                    Margin="0,0,12,0"
-                                    VerticalAlignment="Center"
+                                    Margin="0,16,14,16"
+                                    VerticalAlignment="Top"
                                     Content="{TemplateBinding Icon}"
-                                    TextElement.FontSize="28"
+                                    TextElement.FontSize="16"
                                     TextElement.Foreground="{TemplateBinding Foreground}" />
 
-                                <Grid Grid.Column="1">
+                                <Grid
+                                    Grid.Column="1"
+                                    Margin="0,14,16,16"
+                                    VerticalAlignment="Top">
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="*" />
@@ -77,31 +84,30 @@
                                     <ContentPresenter
                                         x:Name="TitleContentPresenter"
                                         Grid.Row="0"
-                                        Margin="0"
+                                        Margin="0,0,0,4"
                                         Content="{TemplateBinding Title}"
                                         ContentTemplate="{TemplateBinding TitleTemplate}"
-                                        TextElement.FontSize="16"
                                         TextElement.FontWeight="SemiBold"
                                         TextElement.Foreground="{TemplateBinding Foreground}">
                                         <ContentPresenter.Resources>
-                                            <Style BasedOn="{StaticResource {x:Type TextBlock}}" TargetType="{x:Type TextBlock}">
-                                                <Setter Property="TextWrapping" Value="WrapWithOverflow" />
+                                            <Style TargetType="{x:Type TextBlock}">
+                                                <Setter Property="TextWrapping" Value="Wrap" />
                                             </Style>
                                         </ContentPresenter.Resources>
                                     </ContentPresenter>
 
                                     <ContentPresenter
+                                        x:Name="BodyContentPresenter"
                                         Grid.Row="1"
                                         Content="{TemplateBinding Content}"
                                         ContentStringFormat="{TemplateBinding ContentStringFormat}"
                                         ContentTemplate="{TemplateBinding ContentTemplate}"
                                         ContentTemplateSelector="{TemplateBinding ContentTemplateSelector}"
-                                        TextElement.FontSize="14"
                                         TextElement.FontWeight="Regular"
                                         TextElement.Foreground="{TemplateBinding ContentForeground}">
                                         <ContentPresenter.Resources>
-                                            <Style BasedOn="{StaticResource {x:Type TextBlock}}" TargetType="{x:Type TextBlock}">
-                                                <Setter Property="TextWrapping" Value="WrapWithOverflow" />
+                                            <Style TargetType="{x:Type TextBlock}">
+                                                <Setter Property="TextWrapping" Value="Wrap" />
                                             </Style>
                                         </ContentPresenter.Resources>
                                     </ContentPresenter>
@@ -110,25 +116,64 @@
                                 <controls:Button
                                     x:Name="CloseButton"
                                     Grid.Column="2"
-                                    Margin="12,0,0,0"
-                                    Padding="6"
+                                    MinWidth="38"
+                                    MinHeight="38"
+                                    Margin="5"
+                                    Padding="0"
+                                    VerticalAlignment="Top"
                                     Appearance="Transparent"
+                                    AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}"
+                                    BorderThickness="0"
                                     Command="{Binding Path=TemplateButtonCommand, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}"
-                                    Foreground="{TemplateBinding Foreground}">
+                                    Foreground="{TemplateBinding Foreground}"
+                                    IsTabStop="{TemplateBinding IsShown}"
+                                    ToolTip="{Binding Text, Source={x:Static ApplicationCommands.Close}}">
                                     <controls:Button.Icon>
-                                        <controls:SymbolIcon Symbol="Dismiss48" />
+                                        <controls:SymbolIcon FontSize="16" Symbol="Dismiss24" />
                                     </controls:Button.Icon>
                                 </controls:Button>
                             </Grid>
                         </Border>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="Title" Value="{x:Null}" />
+                                <Condition Property="TitleTemplate" Value="{x:Null}" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="TitleContentPresenter" Property="Visibility" Value="Collapsed" />
+                        </MultiTrigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="Title" Value="" />
+                                <Condition Property="TitleTemplate" Value="{x:Null}" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="TitleContentPresenter" Property="Visibility" Value="Collapsed" />
+                        </MultiTrigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="Content" Value="{x:Null}" />
+                                <Condition Property="ContentTemplate" Value="{x:Null}" />
+                                <Condition Property="ContentTemplateSelector" Value="{x:Null}" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="BodyContentPresenter" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="TitleContentPresenter" Property="Margin" Value="0" />
+                        </MultiTrigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="Content" Value="" />
+                                <Condition Property="ContentStringFormat" Value="{x:Null}" />
+                                <Condition Property="ContentTemplate" Value="{x:Null}" />
+                                <Condition Property="ContentTemplateSelector" Value="{x:Null}" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="BodyContentPresenter" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="TitleContentPresenter" Property="Margin" Value="0" />
+                        </MultiTrigger>
                         <Trigger Property="Icon" Value="{x:Null}">
-                            <Setter TargetName="CardIcon" Property="Margin" Value="0" />
+                            <Setter TargetName="CardIcon" Property="Visibility" Value="Collapsed" />
                         </Trigger>
                         <Trigger Property="IsCloseButtonEnabled" Value="False">
                             <Setter TargetName="CloseButton" Property="Visibility" Value="Collapsed" />
-                            <Setter TargetName="CloseButton" Property="Margin" Value="0" />
                         </Trigger>
                         <Trigger Property="IsShown" Value="True">
                             <Setter Property="Focusable" Value="True" />

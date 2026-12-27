@@ -22,7 +22,7 @@
     <Thickness x:Key="CardExpanderContentMargin">14,0,0,0</Thickness>
     <Thickness x:Key="CardExpanderChevronMargin">4,0,0,0</Thickness>
     <system:Double x:Key="CardExpanderIconSize">24.0</system:Double>
-    <system:Double x:Key="CardExpanderChevronSize">16.0</system:Double>
+    <system:Double x:Key="CardExpanderChevronSize">12.0</system:Double>
 
     <ControlTemplate x:Key="DefaultUiCardExpanderToggleButtonStyle" TargetType="{x:Type ToggleButton}">
         <Border Padding="{TemplateBinding Padding}" Background="Transparent">
@@ -41,7 +41,8 @@
                     x:Name="ChevronGrid"
                     animations:AnimationProperties.AnimationTagValue="0"
                     Grid.Column="1"
-                    Margin="0"
+                    Width="16"
+                    Margin="{StaticResource CardExpanderChevronMargin}"
                     VerticalAlignment="Center"
                     Background="Transparent"
                     RenderTransformOrigin="0.5, 0.5">
@@ -50,6 +51,8 @@
                     </Grid.RenderTransform>
                     <controls:SymbolIcon
                         x:Name="ControlChevronIcon"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
                         FontSize="{StaticResource CardExpanderChevronSize}"
                         Foreground="{TemplateBinding Foreground}"
                         Symbol="ChevronDown24" />
@@ -108,7 +111,7 @@
         <Setter Property="Foreground" Value="{DynamicResource CardForeground}" />
         <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
         <Setter Property="BorderThickness" Value="{StaticResource CardExpanderBorderThemeThickness}" />
-        <Setter Property="Padding" Value="{StaticResource CardExpanderPadding}" />
+        <Setter Property="Padding" Value="16,12" />
         <Setter Property="ContentPadding" Value="{StaticResource CardExpanderPadding}" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="VerticalAlignment" Value="Center" />
@@ -138,6 +141,7 @@
                         <Border
                             x:Name="ToggleButtonBorder"
                             Grid.Row="0"
+                            MinHeight="48"
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="1">
@@ -152,9 +156,9 @@
                                 Margin="0"
                                 Padding="{TemplateBinding Padding}"
                                 HorizontalAlignment="Stretch"
-                                VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                VerticalAlignment="Stretch"
                                 HorizontalContentAlignment="Stretch"
-                                VerticalContentAlignment="Center"
+                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
                                 AutomationProperties.Name="{TemplateBinding AutomationProperties.Name}"
                                 FontSize="{TemplateBinding FontSize}"
                                 Foreground="{TemplateBinding Foreground}"
@@ -183,7 +187,7 @@
                                         <ContentPresenter
                                             x:Name="HeaderContentPresenter"
                                             Grid.Column="1"
-                                            Content="{TemplateBinding Header}"
+                                            ContentSource="Header"
                                             TextElement.Foreground="{TemplateBinding Foreground}" />
                                     </Grid>
                                 </ToggleButton.Content>

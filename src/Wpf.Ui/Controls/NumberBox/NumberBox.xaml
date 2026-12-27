@@ -71,6 +71,7 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition x:Name="SpinColumn" Width="Auto" MaxWidth="72" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <Grid
@@ -149,7 +150,10 @@
                                         <controls:SymbolIcon FontSize="{StaticResource NumberBoxButtonIconSize}" Symbol="ChevronUpDown24" />
                                     </Button>
 
-                                    <controls:Flyout x:Name="PART_CompactIncrementDecrementFlyout" Placement="Center">
+                                    <controls:Flyout
+                                        x:Name="PART_CompactIncrementDecrementFlyout"
+                                        Placement="Center"
+                                        Visibility="Collapsed">
                                         <Grid x:Name="CompactSpinButtons" Cursor="Arrow">
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="*" />
@@ -164,31 +168,36 @@
                                             </Button>
                                         </Grid>
                                     </controls:Flyout>
-
+                                </StackPanel>
+                                <UniformGrid
+                                    x:Name="InlineButtons"
+                                    Grid.Column="3"
+                                    Columns="2"
+                                    Cursor="Arrow"
+                                    Visibility="Collapsed">
                                     <RepeatButton
                                         x:Name="PART_InlineIncrementButton"
-                                        Width="{StaticResource NumberBoxButtonHeight}"
+                                        MinWidth="{StaticResource NumberBoxButtonHeight}"
                                         Height="{StaticResource NumberBoxButtonHeight}"
                                         Margin="{StaticResource NumberBoxButtonMargin}"
                                         Padding="{StaticResource NumberBoxButtonPadding}"
-                                        HorizontalAlignment="Center"
+                                        HorizontalAlignment="Stretch"
                                         VerticalAlignment="Center"
                                         HorizontalContentAlignment="Center"
                                         VerticalContentAlignment="Center"
                                         Background="Transparent"
                                         BorderBrush="Transparent"
                                         Foreground="{DynamicResource TextControlButtonForeground}"
-                                        IsTabStop="False"
-                                        Visibility="Collapsed">
+                                        IsTabStop="False">
                                         <controls:SymbolIcon FontSize="{StaticResource NumberBoxButtonIconSize}" Symbol="ChevronUp24" />
                                     </RepeatButton>
                                     <RepeatButton
                                         x:Name="PART_InlineDecrementButton"
-                                        Width="{StaticResource NumberBoxButtonHeight}"
+                                        MinWidth="{StaticResource NumberBoxButtonHeight}"
                                         Height="{StaticResource NumberBoxButtonHeight}"
                                         Margin="{StaticResource NumberBoxButtonMargin}"
                                         Padding="{StaticResource NumberBoxButtonPadding}"
-                                        HorizontalAlignment="Center"
+                                        HorizontalAlignment="Stretch"
                                         VerticalAlignment="Center"
                                         HorizontalContentAlignment="Center"
                                         VerticalContentAlignment="Center"
@@ -196,14 +205,13 @@
                                         BorderBrush="Transparent"
                                         FontSize="{StaticResource NumberBoxButtonIconSize}"
                                         Foreground="{DynamicResource TextControlButtonForeground}"
-                                        IsTabStop="False"
-                                        Visibility="Collapsed">
+                                        IsTabStop="False">
                                         <controls:SymbolIcon FontSize="{StaticResource NumberBoxButtonIconSize}" Symbol="ChevronDown24" />
                                     </RepeatButton>
-                                </StackPanel>
+                                </UniformGrid>
                                 <ContentControl
                                     x:Name="ControlIconRight"
-                                    Grid.Column="3"
+                                    Grid.Column="4"
                                     Margin="{StaticResource NumberBoxRightIconMargin}"
                                     Padding="0"
                                     VerticalAlignment="Top"
@@ -236,21 +244,20 @@
                             <Setter TargetName="PART_ClearButton" Property="Visibility" Value="Collapsed" />
                             <Setter TargetName="PART_ClearButton" Property="Margin" Value="0" />
                         </Trigger>
-                        <Trigger Property="SpinButtonPlacementMode" Value="Hidden">
-                            <Setter TargetName="PART_InlineIncrementButton" Property="Margin" Value="0" />
-                            <Setter TargetName="PART_InlineDecrementButton" Property="Margin" Value="0" />
-                            <Setter TargetName="PART_CompactIncrementDecrementButton" Property="Margin" Value="0" />
-                        </Trigger>
                         <Trigger Property="SpinButtonPlacementMode" Value="Compact">
-                            <Setter TargetName="PART_InlineIncrementButton" Property="Margin" Value="0" />
-                            <Setter TargetName="PART_InlineDecrementButton" Property="Margin" Value="0" />
                             <Setter TargetName="PART_CompactIncrementDecrementButton" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="PART_CompactIncrementDecrementFlyout" Property="Visibility" Value="Visible" />
                         </Trigger>
-                        <Trigger Property="SpinButtonPlacementMode" Value="Inline">
-                            <Setter TargetName="PART_CompactIncrementDecrementButton" Property="Margin" Value="0" />
-                            <Setter TargetName="PART_InlineIncrementButton" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="PART_InlineDecrementButton" Property="Visibility" Value="Visible" />
-                        </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="SpinButtonPlacementMode" Value="Inline" />
+                                <Condition Property="IsEnabled" Value="True" />
+                                <Condition Property="IsReadOnly" Value="False" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="SpinColumn" Property="Width" Value="*" />
+                            <Setter TargetName="SpinColumn" Property="MinWidth" Value="56" />
+                            <Setter TargetName="InlineButtons" Property="Visibility" Value="Visible" />
+                        </MultiTrigger>
                         <Trigger Property="IconPlacement" Value="Left">
                             <Setter TargetName="ControlIconRight" Property="Visibility" Value="Collapsed" />
                             <Setter TargetName="ControlIconRight" Property="Margin" Value="0" />
@@ -281,6 +288,7 @@
                         <Trigger Property="IsReadOnly" Value="True">
                             <Setter TargetName="EditButtons" Property="Visibility" Value="Collapsed" />
                             <Setter TargetName="EditButtons" Property="IsEnabled" Value="False" />
+                            <Setter TargetName="InlineButtons" Property="IsEnabled" Value="False" />
                             <Setter TargetName="CompactSpinButtons" Property="IsEnabled" Value="False" />
                             <Setter TargetName="PART_CompactIncrementDecrementFlyout" Property="IsOpen" Value="False" />
                         </Trigger>

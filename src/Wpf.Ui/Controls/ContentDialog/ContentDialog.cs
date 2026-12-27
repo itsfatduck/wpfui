@@ -67,7 +67,10 @@ public partial class ContentDialog : ContentControl
         nameof(DialogWidth),
         typeof(double),
         typeof(ContentDialog),
-        new PropertyMetadata(double.PositiveInfinity)
+        new FrameworkPropertyMetadata(
+            double.PositiveInfinity,
+            FrameworkPropertyMetadataOptions.AffectsMeasure
+        )
     );
 
     /// <summary>Identifies the <see cref="DialogHeight"/> dependency property.</summary>
@@ -75,7 +78,10 @@ public partial class ContentDialog : ContentControl
         nameof(DialogHeight),
         typeof(double),
         typeof(ContentDialog),
-        new PropertyMetadata(double.PositiveInfinity)
+        new FrameworkPropertyMetadata(
+            double.PositiveInfinity,
+            FrameworkPropertyMetadataOptions.AffectsMeasure
+        )
     );
 
     /// <summary>Identifies the <see cref="DialogMaxWidth"/> dependency property.</summary>
@@ -83,7 +89,10 @@ public partial class ContentDialog : ContentControl
         nameof(DialogMaxWidth),
         typeof(double),
         typeof(ContentDialog),
-        new PropertyMetadata(double.PositiveInfinity)
+        new FrameworkPropertyMetadata(
+            double.PositiveInfinity,
+            FrameworkPropertyMetadataOptions.AffectsMeasure
+        )
     );
 
     /// <summary>Identifies the <see cref="DialogMaxHeight"/> dependency property.</summary>
@@ -91,7 +100,10 @@ public partial class ContentDialog : ContentControl
         nameof(DialogMaxHeight),
         typeof(double),
         typeof(ContentDialog),
-        new PropertyMetadata(double.PositiveInfinity)
+        new FrameworkPropertyMetadata(
+            double.PositiveInfinity,
+            FrameworkPropertyMetadataOptions.AffectsMeasure
+        )
     );
 
     /// <summary>Identifies the <see cref="DialogMargin"/> dependency property.</summary>
@@ -554,8 +566,8 @@ public partial class ContentDialog : ContentControl
                 Application? app = Application.Current;
                 if (app != null)
                 {
-                    activeWindow =
-                        app.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive) ?? app.MainWindow;
+                    activeWindow = app.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive)
+                        ?? app.MainWindow;
                 }
             }
             catch
@@ -747,8 +759,8 @@ public partial class ContentDialog : ContentControl
         var completion = new TaskCompletionSource<ContentDialogResult>(
             TaskCreationOptions.RunContinuationsAsynchronously
         );
-        CancellationTokenRegistration registration = cancellationToken.Register(
-            () => completion.TrySetCanceled(cancellationToken)
+        CancellationTokenRegistration registration = cancellationToken.Register(() =>
+            completion.TrySetCanceled(cancellationToken)
         );
         ContentDialogResult result = ContentDialogResult.None;
 
@@ -893,26 +905,51 @@ public partial class ContentDialog : ContentControl
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        // Avoid throwing exceptions when visual child elements cannot be obtained (designer or template not applied).
         if (VisualChildrenCount == 0)
         {
             return base.MeasureOverride(availableSize);
         }
 
-        var rootElement = (UIElement)GetVisualChild(0)!;
+        // A size reported by the previous layout pass must not cap the next one.
+        bool autoWidth =
+            DependencyPropertyHelper.GetValueSource(this, DialogWidthProperty).BaseValueSource
+            == BaseValueSource.Default;
+        bool autoHeight =
+            DependencyPropertyHelper.GetValueSource(this, DialogHeightProperty).BaseValueSource
+            == BaseValueSource.Default;
+        double marginWidth = DialogMargin.Left + DialogMargin.Right;
+        double marginHeight = DialogMargin.Top + DialogMargin.Bottom;
+        double width =
+            autoWidth || double.IsNaN(DialogWidth) ? DialogMaxWidth : Math.Min(DialogWidth, DialogMaxWidth);
+        double height =
+            autoHeight || double.IsNaN(DialogHeight)
+                ? DialogMaxHeight
+                : Math.Min(DialogHeight, DialogMaxHeight);
+        Size limit = new(
+            Math.Clamp(width + marginWidth, 0, availableSize.Width),
+            Math.Clamp(height + marginHeight, 0, availableSize.Height)
+        );
 
-        rootElement.Measure(availableSize);
-        Size desiredSize = rootElement.DesiredSize;
+        // Wrapped actions must leave a viewport for the dialog content.
+        if (GetTemplateChild("PART_CommandScroll") is PassiveScrollViewer actions)
+        {
+            double innerHeight = limit.Height - marginHeight - BorderThickness.Top - BorderThickness.Bottom;
+            actions.SetCurrentValue(MaxHeightProperty, Math.Max(0, innerHeight * 0.5));
+        }
 
-        Size newSize = GetNewDialogSize(desiredSize);
+        Size desired = base.MeasureOverride(limit);
 
-        SetCurrentValue(DialogHeightProperty, newSize.Height);
-        SetCurrentValue(DialogWidthProperty, newSize.Width);
+        if (autoWidth)
+        {
+            SetCurrentValue(DialogWidthProperty, Math.Clamp(desired.Width - marginWidth, 0, width));
+        }
 
-        ResizeWidth(rootElement);
-        ResizeHeight(rootElement);
+        if (autoHeight)
+        {
+            SetCurrentValue(DialogHeightProperty, Math.Clamp(desired.Height - marginHeight, 0, height));
+        }
 
-        return desiredSize;
+        return desired;
     }
 
     protected override AutomationPeer OnCreateAutomationPeer()
@@ -985,57 +1022,4 @@ public partial class ContentDialog : ContentControl
     /// Occurs after Unloaded event
     /// </summary>
     protected virtual void OnUnloaded() { }
-
-    private Size GetNewDialogSize(Size desiredSize)
-    {
-        // TODO: Handle negative values
-        var paddingWidth = Padding.Left + Padding.Right;
-        var paddingHeight = Padding.Top + Padding.Bottom;
-
-        var marginHeight = DialogMargin.Bottom + DialogMargin.Top;
-        var marginWidth = DialogMargin.Left + DialogMargin.Right;
-
-        var width = desiredSize.Width - marginWidth + paddingWidth;
-        var height = desiredSize.Height - marginHeight + paddingHeight;
-
-        return new Size(width, height);
-    }
-
-    private void ResizeWidth(UIElement element)
-    {
-        if (DialogWidth <= DialogMaxWidth)
-        {
-            return;
-        }
-
-        SetCurrentValue(DialogWidthProperty, DialogMaxWidth);
-        element.UpdateLayout();
-
-        SetCurrentValue(DialogHeightProperty, element.DesiredSize.Height);
-
-        if (DialogHeight > DialogMaxHeight)
-        {
-            SetCurrentValue(DialogMaxHeightProperty, DialogHeight);
-            /*Debug.WriteLine($"DEBUG | {GetType()} | WARNING | DialogHeight > DialogMaxHeight after resizing width!");*/
-        }
-    }
-
-    private void ResizeHeight(UIElement element)
-    {
-        if (DialogHeight <= DialogMaxHeight)
-        {
-            return;
-        }
-
-        SetCurrentValue(DialogHeightProperty, DialogMaxHeight);
-        element.UpdateLayout();
-
-        SetCurrentValue(DialogWidthProperty, element.DesiredSize.Width);
-
-        if (DialogWidth > DialogMaxWidth)
-        {
-            SetCurrentValue(DialogMaxWidthProperty, DialogWidth);
-            /*Debug.WriteLine($"DEBUG | {GetType()} | WARNING | DialogWidth > DialogMaxWidth after resizing height!");*/
-        }
-    }
 }
