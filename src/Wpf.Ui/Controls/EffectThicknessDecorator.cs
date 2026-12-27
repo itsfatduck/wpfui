@@ -41,7 +41,6 @@ public class EffectThicknessDecorator : Decorator
     {
         Loaded += (_, _) => AttachHost();
         Unloaded += (_, _) => DetachHost();
-        SizeChanged += (_, _) => UpdateLayout();
     }
 
     public TimeSpan AnimationDelay

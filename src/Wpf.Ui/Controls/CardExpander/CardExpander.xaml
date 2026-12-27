@@ -242,8 +242,12 @@
                             </MultiTrigger.Conditions>
                             <MultiTrigger.EnterActions>
                                 <BeginStoryboard x:Name="OpenContent">
-                                    <Storyboard FillBehavior="Stop">
-                                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenterBorder" Storyboard.TargetProperty="(animations:AnimationProperties.AnimationTagValue)">
+                                    <Storyboard>
+                                        <!-- Keep the body visible between removal of the IsExpanded setter and the first closing tick. -->
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenterBorder" Storyboard.TargetProperty="(Border.Visibility)">
+                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{x:Static Visibility.Visible}" />
+                                        </ObjectAnimationUsingKeyFrames>
+                                        <DoubleAnimationUsingKeyFrames FillBehavior="Stop" Storyboard.TargetName="ContentPresenterBorder" Storyboard.TargetProperty="(animations:AnimationProperties.AnimationTagValue)">
                                             <SplineDoubleKeyFrame
                                                 KeySpline="0.0, 0.0, 0.0, 1.0"
                                                 KeyTime="0:0:0.333"
