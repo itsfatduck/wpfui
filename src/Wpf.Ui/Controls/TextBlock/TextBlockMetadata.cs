@@ -3,81 +3,61 @@
 // Copyright (C) Leszek Pomianowski and WPF UI Contributors.
 // All Rights Reserved.
 
+using WpfTextBlock = System.Windows.Controls.TextBlock;
+
 namespace Wpf.Ui.Controls;
 
 internal static class TextBlockMetadata
 {
     static TextBlockMetadata()
     {
-        System.Windows.Controls.TextBlock.FontSizeProperty.OverrideMetadata(
-            typeof(System.Windows.Controls.TextBlock),
+        WpfTextBlock.FontSizeProperty.OverrideMetadata(
+            typeof(WpfTextBlock),
             new FrameworkPropertyMetadata(
                 14d,
                 null,
-                static (d, value) =>
-                {
-                    if (d.GetValue(TextBlock.FontTypographyStyleProperty) is Style style)
-                    {
-                        foreach (SetterBase setterBase in style.Setters)
-                        {
-                            if (
-                                setterBase is Setter setter
-                                && setter.Property == System.Windows.Controls.TextBlock.FontSizeProperty
-                            )
-                            {
-                                return setter.Value;
-                            }
-                        }
-                    }
-
-                    return value;
-                }
+                static (d, value) => CoerceTypography(d, WpfTextBlock.FontSizeProperty, value)
             )
         );
 
-        System.Windows.Controls.TextBlock.FontWeightProperty.OverrideMetadata(
-            typeof(System.Windows.Controls.TextBlock),
+        WpfTextBlock.FontWeightProperty.OverrideMetadata(
+            typeof(WpfTextBlock),
             new FrameworkPropertyMetadata(
                 FontWeights.Regular,
                 null,
-                static (d, value) =>
-                {
-                    if (d.GetValue(TextBlock.FontTypographyStyleProperty) is Style style)
-                    {
-                        foreach (SetterBase setterBase in style.Setters)
-                        {
-                            if (
-                                setterBase is Setter setter
-                                && setter.Property == System.Windows.Controls.TextBlock.FontWeightProperty
-                            )
-                            {
-                                return setter.Value;
-                            }
-                        }
-                    }
-
-                    return value;
-                }
+                static (d, value) => CoerceTypography(d, WpfTextBlock.FontWeightProperty, value)
             )
         );
 
-        System.Windows.Controls.TextBlock.ForegroundProperty.OverrideMetadata(
-            typeof(System.Windows.Controls.TextBlock),
+        WpfTextBlock.ForegroundProperty.OverrideMetadata(
+            typeof(WpfTextBlock),
             new FrameworkPropertyMetadata(
                 Brushes.Black,
                 null,
                 static (d, value) =>
-                {
-                    if (d.GetValue(TextBlock.AppearanceForegroundProperty) is Brush brush)
-                    {
-                        return brush;
-                    }
-
-                    return value is Brush ? value : Brushes.Black;
-                }
+                    d.GetValue(TextBlock.AppearanceForegroundProperty) as Brush ?? value as Brush ?? Brushes.Black
             )
         );
     }
 
     public static void Initialize() { }
+
+    private static object CoerceTypography(DependencyObject d, DependencyProperty property, object value)
+    {
+        if (d.GetValue(TextBlock.FontTypographyStyleProperty) is not Style style)
+        {
+            return value;
+        }
+
+        foreach (SetterBase item in style.Setters)
+        {
+            if (item is Setter setter && setter.Property == property)
+            {
+                object candidate = setter.Value;
+                return property.IsValidValue(candidate) ? candidate : value;
+            }
+        }
+
+        return value;
+    }
 }
