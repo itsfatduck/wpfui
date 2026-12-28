@@ -132,42 +132,45 @@
                                         <controls:SymbolIcon FontSize="{StaticResource NumberBoxButtonIconSize}" Symbol="Dismiss24" />
                                     </Button>
 
-                                    <Button
-                                        x:Name="PART_CompactIncrementDecrementButton"
-                                        Width="{StaticResource NumberBoxButtonHeight}"
-                                        Height="{StaticResource NumberBoxButtonHeight}"
+                                    <Grid
+                                        x:Name="CompactButtons"
                                         Margin="{StaticResource NumberBoxButtonMargin}"
-                                        Padding="{StaticResource NumberBoxButtonPadding}"
-                                        HorizontalAlignment="Center"
-                                        VerticalAlignment="Center"
-                                        HorizontalContentAlignment="Center"
-                                        VerticalContentAlignment="Center"
-                                        Background="Transparent"
-                                        BorderBrush="Transparent"
-                                        Foreground="{DynamicResource TextControlButtonForeground}"
-                                        IsTabStop="False"
                                         Visibility="Collapsed">
-                                        <controls:SymbolIcon FontSize="{StaticResource NumberBoxButtonIconSize}" Symbol="ChevronUpDown24" />
-                                    </Button>
+                                        <controls:Flyout
+                                            x:Name="PART_CompactIncrementDecrementFlyout"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            Placement="Center">
+                                            <Grid x:Name="CompactSpinButtons" Cursor="Arrow">
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="*" />
+                                                    <RowDefinition Height="*" />
+                                                </Grid.RowDefinitions>
 
-                                    <controls:Flyout
-                                        x:Name="PART_CompactIncrementDecrementFlyout"
-                                        Placement="Center"
-                                        Visibility="Collapsed">
-                                        <Grid x:Name="CompactSpinButtons" Cursor="Arrow">
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="*" />
-                                                <RowDefinition Height="*" />
-                                            </Grid.RowDefinitions>
-
-                                            <Button x:Name="PART_CompactIncrementButton">
-                                                <controls:SymbolIcon FontSize="{StaticResource NumberBoxButtonIconSize}" Symbol="ChevronUp24" />
-                                            </Button>
-                                            <Button x:Name="PART_CompactDecrementButton" Grid.Row="1">
-                                                <controls:SymbolIcon FontSize="{StaticResource NumberBoxButtonIconSize}" Symbol="ChevronDown24" />
-                                            </Button>
-                                        </Grid>
-                                    </controls:Flyout>
+                                                <Button x:Name="PART_CompactIncrementButton">
+                                                    <controls:SymbolIcon FontSize="{StaticResource NumberBoxButtonIconSize}" Symbol="ChevronUp24" />
+                                                </Button>
+                                                <Button x:Name="PART_CompactDecrementButton" Grid.Row="1">
+                                                    <controls:SymbolIcon FontSize="{StaticResource NumberBoxButtonIconSize}" Symbol="ChevronDown24" />
+                                                </Button>
+                                            </Grid>
+                                        </controls:Flyout>
+                                        <Button
+                                            x:Name="PART_CompactIncrementDecrementButton"
+                                            Width="{StaticResource NumberBoxButtonHeight}"
+                                            Height="{StaticResource NumberBoxButtonHeight}"
+                                            Padding="{StaticResource NumberBoxButtonPadding}"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            HorizontalContentAlignment="Center"
+                                            VerticalContentAlignment="Center"
+                                            Background="Transparent"
+                                            BorderBrush="Transparent"
+                                            Foreground="{DynamicResource TextControlButtonForeground}"
+                                            IsTabStop="False">
+                                            <controls:SymbolIcon FontSize="{StaticResource NumberBoxButtonIconSize}" Symbol="ChevronUpDown24" />
+                                        </Button>
+                                    </Grid>
                                 </StackPanel>
                                 <UniformGrid
                                     x:Name="InlineButtons"
@@ -245,8 +248,7 @@
                             <Setter TargetName="PART_ClearButton" Property="Margin" Value="0" />
                         </Trigger>
                         <Trigger Property="SpinButtonPlacementMode" Value="Compact">
-                            <Setter TargetName="PART_CompactIncrementDecrementButton" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="PART_CompactIncrementDecrementFlyout" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="CompactButtons" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <MultiTrigger>
                             <MultiTrigger.Conditions>

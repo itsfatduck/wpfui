@@ -52,6 +52,112 @@ public class NumberBoxTests
             }
         });
 
+    [Theory]
+    [InlineData(FlowDirection.LeftToRight)]
+    [InlineData(FlowDirection.RightToLeft)]
+    public Task CompactFlyout_SharesTheSpinButtonSlot(FlowDirection flow) =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            var box = new NumberBox
+            {
+                FlowDirection = flow,
+                SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact,
+                Value = 123,
+                Width = 160,
+            };
+            window.Content = box;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            (ButtonBase spin, Flyout flyout) = CompactParts(box);
+            Point center = Center(spin);
+            double gap = box.ActualWidth - center.X - (spin.ActualWidth / 2);
+            var margin = (Thickness)box.FindResource("NumberBoxButtonMargin");
+
+            Assert.InRange(gap, margin.Right, margin.Right + 2);
+            Assert.InRange((Center(flyout) - center).Length, 0, 1);
+            DependencyObject hit = Assert.IsAssignableFrom<DependencyObject>(box.InputHitTest(center));
+            Assert.True(hit == spin || spin.IsAncestorOf(hit));
+
+            Point Center(FrameworkElement element) =>
+                element.TranslatePoint(new Point(element.ActualWidth / 2, element.ActualHeight / 2), box);
+        });
+
+    [Theory]
+    [InlineData(NumberBoxSpinButtonPlacementMode.Hidden, false, false)]
+    [InlineData(NumberBoxSpinButtonPlacementMode.Hidden, true, false)]
+    [InlineData(NumberBoxSpinButtonPlacementMode.Inline, false, false)]
+    [InlineData(NumberBoxSpinButtonPlacementMode.Inline, true, false)]
+    [InlineData(NumberBoxSpinButtonPlacementMode.Hidden, false, true)]
+    [InlineData(NumberBoxSpinButtonPlacementMode.Inline, true, true)]
+    public Task LeavingCompactMode_ClosesTheFlyoutAndIgnoresPendingClicks(
+        NumberBoxSpinButtonPlacementMode placement,
+        bool startOpen,
+        bool returnImmediately
+    ) =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            var box = new NumberBox
+            {
+                SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact,
+                Value = 4,
+            };
+            window.Content = box;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            (ButtonBase open, Flyout flyout) = CompactParts(box);
+            ButtonBase pending = open;
+            if (startOpen)
+            {
+                Invoke(open);
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                pending = Part(box, "PART_CompactDecrementButton");
+                Assert.True(pending.IsVisible);
+            }
+
+            Invoke(pending);
+            box.SpinButtonPlacementMode = placement;
+            if (returnImmediately)
+            {
+                box.SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact;
+            }
+
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+            Assert.Equal(4, box.Value);
+            Assert.False(flyout.IsOpen);
+            Assert.Equal(returnImmediately, open.IsVisible);
+
+            box.SpinButtonPlacementMode = placement;
+            box.SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact;
+            Invoke(open);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.True(flyout.IsOpen);
+            flyout.Hide();
+        });
+
+    [Fact]
+    public Task ReplacingTheTemplate_IgnoresAnOpenQueuedByTheOldButton() =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            var box = new NumberBox { SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact };
+            window.Content = box;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            ButtonBase open = CompactParts(box).Open;
+            ControlTemplate template = box.Template;
+
+            Invoke(open);
+            box.Template = null;
+            box.Template = template;
+            box.ApplyTemplate();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+            (ButtonBase replacement, Flyout flyout) = CompactParts(box);
+            Assert.NotSame(open, replacement);
+            Assert.False(flyout.IsOpen);
+            Invoke(replacement);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.True(flyout.IsOpen);
+            flyout.Hide();
+        });
+
     [Fact]
     public Task ReadOnly_ProtectsAnExplicitInlinePlacement() =>
         ControlTestWindow.RunAsync(async window =>
@@ -444,6 +550,12 @@ public class NumberBoxTests
             Assert.Equal("7", box.Text);
             return Task.CompletedTask;
         });
+
+    private static (ButtonBase Open, Flyout Flyout) CompactParts(NumberBox box) =>
+        (
+            Part(box, "PART_CompactIncrementDecrementButton"),
+            Assert.IsType<Flyout>(box.Template.FindName("PART_CompactIncrementDecrementFlyout", box))
+        );
 
     private static ButtonBase Part(NumberBox box, string name) =>
         Assert.IsAssignableFrom<ButtonBase>(box.Template.FindName(name, box));

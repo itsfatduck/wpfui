@@ -13,6 +13,7 @@
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Threading;
 
 // ReSharper disable once CheckNamespace
 namespace Wpf.Ui.Controls;
@@ -34,6 +35,7 @@ public partial class NumberBox : Wpf.Ui.Controls.TextBox
     private const string PART_InlineIncrementButton = nameof(PART_InlineIncrementButton);
     private const string PART_InlineDecrementButton = nameof(PART_InlineDecrementButton);
 
+    private DispatcherOperation? _compactInputReset;
     private bool _valueUpdating;
     private string _formattedText = string.Empty;
 
@@ -105,7 +107,7 @@ public partial class NumberBox : Wpf.Ui.Controls.TextBox
         nameof(SpinButtonPlacementMode),
         typeof(NumberBoxSpinButtonPlacementMode),
         typeof(NumberBox),
-        new PropertyMetadata(NumberBoxSpinButtonPlacementMode.Inline)
+        new PropertyMetadata(NumberBoxSpinButtonPlacementMode.Inline, OnSpinButtonPlacementModeChanged)
     );
 
     /// <summary>Identifies the <see cref="ValidationMode"/> dependency property.</summary>
@@ -317,13 +319,13 @@ public partial class NumberBox : Wpf.Ui.Controls.TextBox
         );
         SubscribeToButtonClickEvent<System.Windows.Controls.Button>(
             PART_CompactIncrementDecrementButton,
-            () => OnCompactIncrementDecrementButtonClick()
+            () => GetActiveCompactFlyout()?.Show()
         );
         SubscribeToButtonClickEvent<System.Windows.Controls.Button>(PART_CompactIncrementButton, () =>
-            StepValue(SmallChange)
+            StepFromFlyout(SmallChange)
         );
         SubscribeToButtonClickEvent<System.Windows.Controls.Button>(PART_CompactDecrementButton, () =>
-            StepValue(-SmallChange)
+            StepFromFlyout(-SmallChange)
         );
         SubscribeToButtonClickEvent<RepeatButton>(PART_InlineIncrementButton, () => StepValue(SmallChange));
         SubscribeToButtonClickEvent<RepeatButton>(PART_InlineDecrementButton, () => StepValue(-SmallChange));
@@ -331,11 +333,42 @@ public partial class NumberBox : Wpf.Ui.Controls.TextBox
         base.OnApplyTemplate();
     }
 
-    private void OnCompactIncrementDecrementButtonClick()
+    private Flyout? GetActiveCompactFlyout() =>
+        SpinButtonPlacementMode == NumberBoxSpinButtonPlacementMode.Compact && _compactInputReset is null
+            ? GetTemplateChild(PART_CompactIncrementDecrementFlyout) as Flyout
+            : null;
+
+    private static void OnSpinButtonPlacementModeChanged(
+        DependencyObject d,
+        DependencyPropertyChangedEventArgs e
+    )
     {
-        if (GetTemplateChild(PART_CompactIncrementDecrementFlyout) is Flyout flyout)
+        var box = (NumberBox)d;
+        if (
+            e.OldValue is not NumberBoxSpinButtonPlacementMode.Compact
+            || box.GetTemplateChild(PART_CompactIncrementDecrementFlyout) is not Flyout flyout
+        )
         {
-            flyout.Show();
+            return;
+        }
+
+        // ButtonAutomationPeer queues clicks at Input priority. Compact can be restored before they run.
+        box._compactInputReset?.Abort();
+        box._compactInputReset = box.Dispatcher.InvokeAsync(
+            () =>
+            {
+                box._compactInputReset = null;
+            },
+            DispatcherPriority.Input
+        );
+        flyout.Hide();
+    }
+
+    private void StepFromFlyout(double? change)
+    {
+        if (GetActiveCompactFlyout() is { IsOpen: true })
+        {
+            StepValue(change);
         }
     }
 
@@ -344,14 +377,14 @@ public partial class NumberBox : Wpf.Ui.Controls.TextBox
     {
         if (GetTemplateChild(elementName) is TButton button)
         {
-            button.Click += (s, e) =>
+            button.Click += (sender, _) =>
             {
-                if (IsReadOnly || !IsEnabled)
+                if (IsReadOnly || !IsEnabled || !ReferenceEquals(sender, GetTemplateChild(elementName)))
                 {
                     return;
                 }
 
-                Debug.InfoWriteLineForButtonClick(s);
+                Debug.InfoWriteLineForButtonClick(sender);
                 action();
             };
         }
