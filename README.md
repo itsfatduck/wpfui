@@ -15,6 +15,14 @@ dotnet build optimizerDuck.slnx -c Release
 dotnet run --project upstream/wpfui/tests/Wpf.Ui.UnitTests/Wpf.Ui.UnitTests.csproj -c Release
 ```
 
+If you cloned this fork on its own, run these commands from the fork root to build and test the .NET 10 targets. An unqualified build also selects the legacy .NET Framework targets, which currently fail to compile on this branch.
+
+```powershell
+dotnet build src/Wpf.Ui/Wpf.Ui.csproj -c Release -f net10.0-windows
+dotnet build src/Wpf.Ui.DependencyInjection/Wpf.Ui.DependencyInjection.csproj -c Release -f net10.0
+dotnet run --project tests/Wpf.Ui.UnitTests/Wpf.Ui.UnitTests.csproj -c Release
+```
+
 To try a different revision or contribute a fix, see the [integration guide](https://github.com/itsfatduck/optimizerDuck/blob/master/upstream/README.md) and [contributing notes](CONTRIBUTING.md).
 
 ## What ships
