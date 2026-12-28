@@ -106,7 +106,10 @@ public class TextBlock : System.Windows.Controls.TextBlock
         }
     }
 
-    private static void OnFontTypographyStyleChanged(DependencyObject d, DependencyPropertyChangedEventArgs args)
+    private static void OnFontTypographyStyleChanged(
+        DependencyObject d,
+        DependencyPropertyChangedEventArgs args
+    )
     {
         d.CoerceValue(FontSizeProperty);
         d.CoerceValue(FontWeightProperty);
@@ -127,7 +130,10 @@ public class TextBlock : System.Windows.Controls.TextBlock
         }
     }
 
-    private static void OnAppearanceForegroundChanged(DependencyObject d, DependencyPropertyChangedEventArgs args)
+    private static void OnAppearanceForegroundChanged(
+        DependencyObject d,
+        DependencyPropertyChangedEventArgs args
+    )
     {
         d.CoerceValue(ForegroundProperty);
     }

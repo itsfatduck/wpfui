@@ -13,29 +13,22 @@ internal static class TextBlockMetadata
     {
         WpfTextBlock.FontSizeProperty.OverrideMetadata(
             typeof(WpfTextBlock),
-            new FrameworkPropertyMetadata(
-                14d,
-                null,
-                static (d, value) => CoerceTypography(d, WpfTextBlock.FontSizeProperty, value)
+            new FrameworkPropertyMetadata(14d, null, static (d, value) =>
+                CoerceTypography(d, WpfTextBlock.FontSizeProperty, value)
             )
         );
 
         WpfTextBlock.FontWeightProperty.OverrideMetadata(
             typeof(WpfTextBlock),
-            new FrameworkPropertyMetadata(
-                FontWeights.Regular,
-                null,
-                static (d, value) => CoerceTypography(d, WpfTextBlock.FontWeightProperty, value)
+            new FrameworkPropertyMetadata(FontWeights.Regular, null, static (d, value) =>
+                CoerceTypography(d, WpfTextBlock.FontWeightProperty, value)
             )
         );
 
         WpfTextBlock.ForegroundProperty.OverrideMetadata(
             typeof(WpfTextBlock),
-            new FrameworkPropertyMetadata(
-                Brushes.Black,
-                null,
-                static (d, value) =>
-                    d.GetValue(TextBlock.AppearanceForegroundProperty) as Brush ?? value as Brush ?? Brushes.Black
+            new FrameworkPropertyMetadata(Brushes.Black, null, static (d, value) =>
+                d.GetValue(TextBlock.AppearanceForegroundProperty) as Brush ?? value as Brush ?? Brushes.Black
             )
         );
     }
