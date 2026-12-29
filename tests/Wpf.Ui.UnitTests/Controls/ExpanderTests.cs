@@ -9,6 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using CardExpander = Wpf.Ui.Controls.CardExpander;
 using Motion = Wpf.Ui.Controls.Motion;
@@ -108,7 +109,7 @@ public class ExpanderTests
                 Assert.True(hit == toggle || toggle.IsAncestorOf(hit));
             }
 
-            var body = (Border)expander.Template.FindName("ContentPresenterBorder", expander);
+            Border body = GetBody(expander);
             Rect a = header.TransformToAncestor(expander).TransformBounds(new Rect(header.RenderSize));
             Rect b = body.TransformToAncestor(expander).TransformBounds(new Rect(body.RenderSize));
             Assert.True(body.IsVisible);
@@ -143,6 +144,139 @@ public class ExpanderTests
         });
 
     [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public Task Collapse_HidesBodyOnce_WhenMotionIsRestored(bool card, bool waitForFrame)
+    {
+        return ControlTestWindow.RunAsync(async window =>
+        {
+            Motion.SetIsEnabled(window, false);
+            (Expander expander, Border body) = await ShowExpandedAsync(window, card);
+            Assert.True(body.IsVisible);
+
+            List<bool> changes = [];
+            var hidden = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            body.IsVisibleChanged += (_, args) =>
+            {
+                changes.Add((bool)args.NewValue);
+                if (!body.IsVisible)
+                {
+                    hidden.TrySetResult();
+                }
+            };
+            Motion.SetIsEnabled(window, true);
+            if (waitForFrame)
+            {
+                await ControlTestWindow.NextFrameAsync();
+            }
+
+            Assert.True(body.RenderTransform.Value.IsIdentity);
+
+            expander.IsExpanded = false;
+            Assert.True(body.IsVisible);
+            await hidden.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            await ControlTestWindow.NextFrameAsync();
+            Assert.Equal([false], changes);
+            Assert.Equal(Visibility.Collapsed, body.Visibility);
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task ApplyTemplate_HonorsBorderStyleScope_WhenResourcesChange(bool card)
+    {
+        return ControlTestWindow.RunAsync(async window =>
+        {
+            static Style WithPadding(int padding)
+            {
+                return new Style(typeof(Border))
+                {
+                    Setters = { new Setter(Border.PaddingProperty, new Thickness(padding)) },
+                };
+            }
+
+            window.Resources[typeof(Border)] = WithPadding(3);
+            Expander expander = card ? new CardExpander() : new Expander();
+            expander.Resources[typeof(Border)] = WithPadding(7);
+            expander.IsExpanded = true;
+            window.Content = expander;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Border body = GetBody(expander);
+            Assert.Equal(new Thickness(7), body.Padding);
+
+            expander.Resources[typeof(Border)] = WithPadding(11);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal(new Thickness(11), body.Padding);
+
+            expander.Resources.Remove(typeof(Border));
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal(default(Thickness), body.Padding);
+        });
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public Task Reopen_KeepsBodyVisibleUntilDetach_WhenClosing(bool card, bool midSlide)
+    {
+        return ControlTestWindow.RunAsync(async window =>
+        {
+            Motion.SetIsEnabled(window, true);
+            (Expander expander, Border body) = await ShowExpandedAsync(window, card);
+
+            int hidden = 0;
+            body.IsVisibleChanged += (_, e) =>
+            {
+                if (e.NewValue is false)
+                {
+                    hidden++;
+                }
+            };
+            expander.IsExpanded = false;
+            if (midSlide)
+            {
+                SeekToMidSlide(body);
+                double distance = Math.Abs(body.RenderTransform.Value.OffsetY);
+                Assert.True(distance > 0 && distance < body.ActualHeight);
+            }
+
+            double offset = body.RenderTransform.Value.OffsetY;
+            expander.IsExpanded = true;
+            Assert.Equal(offset, body.RenderTransform.Value.OffsetY, 4);
+            await ControlTestWindow.NextFrameAsync();
+            while (body.HasAnimatedProperties && !body.RenderTransform.Value.IsIdentity)
+            {
+                await ControlTestWindow.NextFrameAsync();
+            }
+
+            Assert.Equal(0, hidden);
+            Assert.True(body.IsVisible);
+            Assert.True(body.RenderTransform.Value.IsIdentity);
+            Assert.False(body.HasAnimatedProperties);
+
+            expander.IsExpanded = false;
+            window.Content = null;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.False(body.IsLoaded);
+            Assert.False(body.HasAnimatedProperties);
+            Assert.Equal(Visibility.Collapsed, body.Visibility);
+
+            window.Content = expander;
+            expander.IsExpanded = true;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Border attached = GetBody(expander);
+            Assert.True(attached.IsVisible);
+            Assert.True(attached.RenderTransform.Value.IsIdentity);
+            Assert.False(attached.HasAnimatedProperties);
+        });
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public Task DisableDuringTransition_SettlesChevronAndBodyWithoutReplay(bool card) =>
@@ -157,7 +291,7 @@ public class ExpanderTests
             var header = (Border)expander.Template.FindName("ToggleButtonBorder", expander);
             ToggleButton toggle = Assert.IsType<ToggleButton>(header.Child);
             var chevron = (Grid)toggle.Template.FindName("ChevronGrid", toggle);
-            var body = (Border)expander.Template.FindName("ContentPresenterBorder", expander);
+            Border body = GetBody(expander);
 
             foreach (bool expanded in new[] { true, false })
             {
@@ -238,4 +372,38 @@ public class ExpanderTests
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             Assert.Equal(viewer.ScrollableHeight, viewer.VerticalOffset);
         });
+
+    private static void SeekToMidSlide(Border body)
+    {
+        LocalValueEnumerator values = body.GetLocalValueEnumerator();
+        while (values.MoveNext())
+        {
+            if (values.Current.Value is AnimationClock { Controller: { } controller } clock)
+            {
+                controller.SeekAlignedToLastTick(
+                    clock.Timeline.Duration.TimeSpan / 2,
+                    TimeSeekOrigin.BeginTime
+                );
+                return;
+            }
+        }
+
+        Assert.Fail("Expected a running slide on the expander body.");
+    }
+
+    private static async Task<(Expander Expander, Border Body)> ShowExpandedAsync(Window window, bool card)
+    {
+        Expander expander = card ? new CardExpander() : new Expander();
+        expander.Header = "Options";
+        expander.Content = new Border { Height = 48 };
+        expander.IsExpanded = true;
+        window.Content = expander;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        return (expander, GetBody(expander));
+    }
+
+    private static Border GetBody(Expander expander)
+    {
+        return (Border)expander.Template.FindName("ContentPresenterBorder", expander);
+    }
 }
