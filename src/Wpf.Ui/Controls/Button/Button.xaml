@@ -298,7 +298,7 @@
                             <Setter Property="MouseOverBackground" Value="{DynamicResource AccentButtonBackgroundPointerOver}" />
                             <Setter Property="PressedBackground" Value="{DynamicResource AccentButtonBackgroundPressed}" />
                             <Setter Property="Foreground" Value="{DynamicResource AccentButtonForeground}" />
-                            <Setter Property="PressedForeground" Value="{DynamicResource AccentButtonForegroundPointerOver}" />
+                            <Setter Property="PressedForeground" Value="{DynamicResource AccentButtonForegroundPressed}" />
                             <Setter Property="BorderBrush" Value="{DynamicResource AccentControlElevationBorderBrush}" />
                             <Setter Property="MouseOverBorderBrush" Value="{DynamicResource AccentControlElevationBorderBrush}" />
                             <Setter Property="PressedBorderBrush" Value="{DynamicResource ControlFillColorTransparentBrush}" />
@@ -373,23 +373,11 @@
 
                         <!--  DANGER  -->
                         <Trigger Property="Appearance" Value="Danger">
-                            <Setter Property="Background">
-                                <Setter.Value>
-                                    <SolidColorBrush Color="{DynamicResource PaletteRedColor}" />
-                                </Setter.Value>
-                            </Setter>
-                            <Setter Property="MouseOverBackground">
-                                <Setter.Value>
-                                    <SolidColorBrush Opacity="0.96" Color="{DynamicResource PaletteRedColor}" />
-                                </Setter.Value>
-                            </Setter>
-                            <Setter Property="PressedBackground">
-                                <Setter.Value>
-                                    <SolidColorBrush Opacity="0.92" Color="{DynamicResource PaletteRedColor}" />
-                                </Setter.Value>
-                            </Setter>
-                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDarkPrimaryBrush}" />
-                            <Setter Property="PressedForeground" Value="{DynamicResource TextFillColorDarkPrimaryBrush}" />
+                            <Setter Property="Background" Value="{DynamicResource DangerButtonBackground}" />
+                            <Setter Property="MouseOverBackground" Value="{DynamicResource DangerButtonBackgroundPointerOver}" />
+                            <Setter Property="PressedBackground" Value="{DynamicResource DangerButtonBackgroundPressed}" />
+                            <Setter Property="Foreground" Value="{DynamicResource DangerButtonForeground}" />
+                            <Setter Property="PressedForeground" Value="{DynamicResource DangerButtonForegroundPressed}" />
                             <Setter Property="PressedBorderBrush" Value="Transparent" />
                             <Setter Property="BorderBrush" Value="{DynamicResource AccentControlElevationBorderBrush}" />
                             <Setter Property="MouseOverBorderBrush" Value="{DynamicResource AccentControlElevationBorderBrush}" />
@@ -451,6 +439,14 @@
                             </MultiTrigger.Conditions>
                             <Setter TargetName="ContentBorder" Property="Background" Value="{Binding MouseOverBackground, RelativeSource={RelativeSource TemplatedParent}}" />
                             <Setter TargetName="ContentBorder" Property="BorderBrush" Value="{Binding MouseOverBorderBrush, RelativeSource={RelativeSource TemplatedParent}}" />
+                        </MultiTrigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="Appearance" Value="Primary" />
+                                <Condition Property="IsMouseOver" Value="True" />
+                                <Condition Property="IsPressed" Value="False" />
+                            </MultiTrigger.Conditions>
+                            <Setter Property="Foreground" Value="{DynamicResource AccentButtonForegroundPointerOver}" />
                         </MultiTrigger>
                         <MultiTrigger>
                             <MultiTrigger.Conditions>

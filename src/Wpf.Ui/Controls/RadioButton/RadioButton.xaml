@@ -140,6 +140,7 @@
                             </MultiDataTrigger.Conditions>
                             <Setter TargetName="CheckGlyph" Property="animations:AnimationProperties.AnimationTagValue" Value="1.2" />
                             <Setter Property="Background" Value="{DynamicResource RadioButtonOuterEllipseCheckedStrokePointerOver}" />
+                            <Setter TargetName="CheckGlyph" Property="Fill" Value="{DynamicResource RadioButtonCheckGlyphFillPointerOver}" />
                         </MultiDataTrigger>
                         <MultiDataTrigger>
                             <MultiDataTrigger.Conditions>

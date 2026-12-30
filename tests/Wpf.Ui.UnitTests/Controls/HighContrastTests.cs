@@ -43,10 +43,21 @@ public class HighContrastTests
 
             Color highlight = ColorOf("SystemColorHighlightColorBrush");
             Color highlightText = ColorOf("SystemColorHighlightTextColorBrush");
+            Assert.Equal(highlight, ColorOf("SystemFillColorAttentionBrush"));
             Assert.Equal(highlight, ColorOf("SystemFillColorSuccessBrush"));
             Assert.Equal(highlight, ColorOf("SystemFillColorCautionBrush"));
             Assert.Equal(highlight, ColorOf("SystemFillColorCriticalBrush"));
             Assert.Equal(highlightText, ColorOf("TextFillColorInverseBrush"));
+            Color surface = ColorOf("SystemColorWindowColorBrush");
+            foreach (string key in palette.Keys.OfType<string>())
+            {
+                if (key.StartsWith("SystemFillColor", StringComparison.Ordinal)
+                    && key.EndsWith("BackgroundBrush", StringComparison.Ordinal))
+                {
+                    Assert.Equal(surface, ColorOf(key));
+                }
+            }
+
             return Task.CompletedTask;
         });
 
@@ -75,6 +86,8 @@ public class HighContrastTests
 
             Color ColorOf(string key) => Assert.IsType<SolidColorBrush>(window.FindResource(key)).Color;
 
+            Assert.Equal(ColorOf("SystemColorHighlightColorBrush"), ColorOf("SystemFillColorAttentionBrush"));
+            Assert.Equal(ColorOf("SystemColorWindowColorBrush"), ColorOf("AccentFillColorDisabledBrush"));
             Assert.True(track.StrokeThickness > 0);
             Assert.Equal(
                 ColorOf("ToggleSwitchStrokeOnDisabled"),

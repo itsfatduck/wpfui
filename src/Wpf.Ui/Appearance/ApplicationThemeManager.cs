@@ -3,6 +3,7 @@
 // Copyright (C) Leszek Pomianowski and WPF UI Contributors.
 // All Rights Reserved.
 
+using System.Collections.ObjectModel;
 using Wpf.Ui.Controls;
 
 namespace Wpf.Ui.Appearance;
@@ -91,18 +92,22 @@ public static class ApplicationThemeManager
         bool updateAccent = true
     )
     {
-        if (updateAccent)
+        if (applicationTheme == ApplicationTheme.Unknown)
+        {
+            return;
+        }
+
+        if (applicationTheme == ApplicationTheme.HighContrast)
+        {
+            ApplicationAccentColorManager.RemoveAccent(UiApplication.Current.Resources);
+        }
+        else if (updateAccent)
         {
             ApplicationAccentColorManager.Apply(
                 ApplicationAccentColorManager.GetColorizationColor(),
                 applicationTheme,
                 false
             );
-        }
-
-        if (applicationTheme == ApplicationTheme.Unknown)
-        {
-            return;
         }
 
         ResourceDictionaryManager appDictionaries = new(LibraryNamespace);
@@ -144,37 +149,35 @@ public static class ApplicationThemeManager
             return;
         }
 
-        ResourceDictionary[] resourcesRemove = frameworkElement
-            .Resources.MergedDictionaries.Where(e => e.Source is not null)
-            .Where(e => e.Source.ToString().Contains(LibraryNamespace, StringComparison.OrdinalIgnoreCase))
-            .ToArray();
-
-        foreach (ResourceDictionary? resource in UiApplication.Current.Resources.MergedDictionaries)
+        ResourceDictionary app = UiApplication.Current.Resources;
+        ResourceDictionary target = frameworkElement.Resources;
+        if (ReferenceEquals(target, app))
         {
-            System.Diagnostics.Debug.WriteLine(
-                $"INFO | {typeof(ApplicationThemeManager)} Add {resource.Source}",
-                "Wpf.Ui.Appearance"
-            );
-            frameworkElement.Resources.MergedDictionaries.Add(resource);
+            return;
         }
 
-        foreach (ResourceDictionary resource in resourcesRemove)
+        ApplicationAccentColorManager.RemoveAccent(target);
+        Collection<ResourceDictionary> layers = target.MergedDictionaries;
+        for (int i = layers.Count - 1; i >= 0; i--)
         {
-            System.Diagnostics.Debug.WriteLine(
-                $"INFO | {typeof(ApplicationThemeManager)} Remove {resource.Source}",
-                "Wpf.Ui.Appearance"
-            );
-
-            _ = frameworkElement.Resources.MergedDictionaries.Remove(resource);
+            ResourceDictionary layer = layers[i];
+            if (
+                app.MergedDictionaries.Contains(layer)
+                || layer.Source?.ToString().Contains(LibraryNamespace, StringComparison.OrdinalIgnoreCase) == true
+            )
+            {
+                layers.RemoveAt(i);
+            }
         }
 
-        foreach (System.Collections.DictionaryEntry resource in UiApplication.Current.Resources)
+        foreach (ResourceDictionary layer in app.MergedDictionaries)
         {
-            System.Diagnostics.Debug.WriteLine(
-                $"INFO | {typeof(ApplicationThemeManager)} Copy Resource {resource.Key} - {resource.Value}",
-                "Wpf.Ui.Appearance"
-            );
-            frameworkElement.Resources[resource.Key] = resource.Value;
+            layers.Add(layer);
+        }
+
+        foreach (System.Collections.DictionaryEntry resource in app)
+        {
+            target[resource.Key] = resource.Value;
         }
     }
 
@@ -186,23 +189,27 @@ public static class ApplicationThemeManager
     public static void ApplySystemTheme(bool updateAccent)
     {
         SystemThemeManager.UpdateSystemThemeCache();
+        Apply(GetSystemAppMode(), updateAccent: updateAccent);
+    }
 
-        SystemTheme systemTheme = GetSystemTheme();
-
-        ApplicationTheme themeToSet = ApplicationTheme.Light;
-
-        if (systemTheme is SystemTheme.Dark or SystemTheme.CapturedMotion or SystemTheme.Glow)
+    private static ApplicationTheme GetSystemAppMode()
+    {
+        if (SystemThemeManager.HighContrast)
         {
-            themeToSet = ApplicationTheme.Dark;
-        }
-        else if (
-            systemTheme is SystemTheme.HC1 or SystemTheme.HC2 or SystemTheme.HCBlack or SystemTheme.HCWhite
-        )
-        {
-            themeToSet = ApplicationTheme.HighContrast;
+            return ApplicationTheme.HighContrast;
         }
 
-        Apply(themeToSet, updateAccent: updateAccent);
+        // Windows lets users choose a different app mode without changing the .theme file.
+        if (ApplicationAccentColorManager.GetUiColor(UISettingsRCW.UIColorType.Foreground) is { } foreground)
+        {
+            return (5 * foreground.G) + (2 * foreground.R) + foreground.B > 1024
+                ? ApplicationTheme.Dark
+                : ApplicationTheme.Light;
+        }
+
+        return GetSystemTheme() is SystemTheme.Dark or SystemTheme.CapturedMotion or SystemTheme.Glow
+            ? ApplicationTheme.Dark
+            : ApplicationTheme.Light;
     }
 
     /// <summary>
@@ -232,56 +239,17 @@ public static class ApplicationThemeManager
     /// Gets a value that indicates whether the application is matching the system theme.
     /// </summary>
     /// <returns><see langword="true"/> if the application has the same theme as the system.</returns>
-    public static bool IsAppMatchesSystem()
-    {
-        ApplicationTheme appApplicationTheme = GetAppTheme();
-        SystemTheme sysTheme = GetSystemTheme();
-
-        return appApplicationTheme switch
-        {
-            ApplicationTheme.Dark => sysTheme
-                is SystemTheme.Dark
-                    or SystemTheme.CapturedMotion
-                    or SystemTheme.Glow,
-            ApplicationTheme.Light => sysTheme
-                is SystemTheme.Light
-                    or SystemTheme.Flow
-                    or SystemTheme.Sunrise,
-            _ => appApplicationTheme == ApplicationTheme.HighContrast && SystemThemeManager.HighContrast,
-        };
-    }
+    public static bool IsAppMatchesSystem() => GetAppTheme() == GetSystemAppMode();
 
     /// <summary>
     /// Checks if the application and the operating system are currently working in a dark theme.
     /// </summary>
-    public static bool IsMatchedDark()
-    {
-        ApplicationTheme appApplicationTheme = GetAppTheme();
-        SystemTheme sysTheme = GetSystemTheme();
-
-        if (appApplicationTheme != ApplicationTheme.Dark)
-        {
-            return false;
-        }
-
-        return sysTheme is SystemTheme.Dark or SystemTheme.CapturedMotion or SystemTheme.Glow;
-    }
+    public static bool IsMatchedDark() => GetAppTheme() == ApplicationTheme.Dark && IsAppMatchesSystem();
 
     /// <summary>
     /// Checks if the application and the operating system are currently working in a light theme.
     /// </summary>
-    public static bool IsMatchedLight()
-    {
-        ApplicationTheme appApplicationTheme = GetAppTheme();
-        SystemTheme sysTheme = GetSystemTheme();
-
-        if (appApplicationTheme != ApplicationTheme.Light)
-        {
-            return false;
-        }
-
-        return sysTheme is SystemTheme.Light or SystemTheme.Flow or SystemTheme.Sunrise;
-    }
+    public static bool IsMatchedLight() => GetAppTheme() == ApplicationTheme.Light && IsAppMatchesSystem();
 
     /// <summary>
     /// Tries to guess the currently set application theme.

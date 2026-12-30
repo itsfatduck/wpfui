@@ -10,8 +10,6 @@
     <!--  Colors depending on the theme should be changed by the Manager  -->
     <Color x:Key="SystemAccentColor">#0078d4</Color>
 
-    <!--  While the name remains Light to stay with the official nomenclature, it's made dark in Dark Theme  -->
-
     <!--  SystemAccentColorDark1 | SystemAccentColorLight1  -->
     <Color x:Key="SystemAccentColorPrimary">#0067c0</Color>
     <!--  SystemAccentColorDark2 | SystemAccentColorLight2  -->
@@ -41,8 +39,4 @@
         x:Key="AccentFillColorTertiaryBrush"
         Opacity="0.8"
         Color="{StaticResource SystemAccentColorSecondary}" />
-
-    <SolidColorBrush x:Key="AccentFillColorDisabledBrush" Color="{StaticResource AccentFillColorDisabled}" />
-
-    <SolidColorBrush x:Key="SystemFillColorAttentionBrush" Color="{StaticResource SystemAccentColor}" />
 </ResourceDictionary>

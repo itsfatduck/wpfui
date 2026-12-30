@@ -3,6 +3,7 @@
 // Copyright (C) Leszek Pomianowski and WPF UI Contributors.
 // All Rights Reserved.
 
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Runtime.InteropServices;
 using Wpf.Ui.Interop;
@@ -32,25 +33,17 @@ namespace Wpf.Ui.Appearance;
 /// </example>
 public static class ApplicationAccentColorManager
 {
-    /// <summary>
-    /// The maximum value of the background HSV brightness after which the text on the accent will be turned dark.
-    /// </summary>
-    private const double BackgroundBrightnessThresholdValue = 80d;
-
     private static readonly IUISettings3? _uisettings;
-    private static readonly bool _isSupported;
 
     static ApplicationAccentColorManager()
     {
         try
         {
             _uisettings = GetWinRTInstance() as IUISettings3;
-            _isSupported = _uisettings != null;
         }
         catch (COMException)
         {
-            // We don't want to throw any exceptions here.
-            // If we can't get the instance, we will use the fallback accent color.
+            _uisettings = null;
         }
     }
 
@@ -172,33 +165,9 @@ public static class ApplicationAccentColorManager
             systemAccent = systemAccent.UpdateBrightness(6f);
         }
 
-        Color primaryAccent;
-        Color secondaryAccent;
-        Color tertiaryAccent;
-
-        if (applicationTheme == ApplicationTheme.Dark)
+        if (Application.Current is not null)
         {
-            primaryAccent = GetColor(UIColorType.AccentLight1, 17, -30f);
-            secondaryAccent = GetColor(UIColorType.AccentLight2, 17, -45f);
-            tertiaryAccent = GetColor(UIColorType.AccentLight3, 17, -65f);
-        }
-        else
-        {
-            primaryAccent = GetColor(UIColorType.AccentDark1, -10);
-            secondaryAccent = GetColor(UIColorType.AccentDark2, -25);
-            tertiaryAccent = GetColor(UIColorType.AccentDark3, -40);
-        }
-
-        UpdateColorResources(applicationTheme, systemAccent, primaryAccent, secondaryAccent, tertiaryAccent);
-
-        Color GetColor(UIColorType colorType, float brightnessFactor, float saturationFactor = 0.0f)
-        {
-            if (systemAccentColor && GetUiColor(colorType) is { } color)
-            {
-                return color;
-            }
-
-            return systemAccent.Update(brightnessFactor, saturationFactor);
+            ApplyAccent(UiApplication.Current.Resources, applicationTheme, systemAccent, systemAccentColor);
         }
     }
 
@@ -216,13 +185,17 @@ public static class ApplicationAccentColorManager
         Color tertiaryAccent
     )
     {
-        UpdateColorResources(
-            ApplicationThemeManager.GetAppTheme(),
-            systemAccent,
-            primaryAccent,
-            secondaryAccent,
-            tertiaryAccent
-        );
+        if (Application.Current is not null)
+        {
+            Apply(
+                UiApplication.Current.Resources,
+                ApplicationThemeManager.GetAppTheme(),
+                systemAccent,
+                primaryAccent,
+                secondaryAccent,
+                tertiaryAccent
+            );
+        }
     }
 
     /// <summary>
@@ -248,29 +221,38 @@ public static class ApplicationAccentColorManager
     }
 
     /// <summary>
-    /// Updates application resources.
+    /// Applies Windows accent shades to a resource scope without changing other windows.
     /// </summary>
-    private static void UpdateColorResources(
-        ApplicationTheme applicationTheme,
-        Color systemAccent,
-        Color primaryAccent,
-        Color secondaryAccent,
-        Color tertiaryAccent
-    )
+    public static void ApplySystemAccent(ResourceDictionary resources, ApplicationTheme applicationTheme)
     {
-        // The application may have shut down while the accent was being calculated.
-        if (Application.Current is null)
+        ArgumentNullException.ThrowIfNull(resources);
+        if (applicationTheme == ApplicationTheme.HighContrast)
         {
+            RemoveAccent(resources);
             return;
         }
 
+        ApplyAccent(resources, applicationTheme, GetColorizationColor(), useSystemColors: true);
+    }
+
+    private static void ApplyAccent(
+        ResourceDictionary resources,
+        ApplicationTheme theme,
+        Color accent,
+        bool useSystemColors
+    )
+    {
+        Color Shade(UIColorType type, float brightness, float saturation = 0f) =>
+            useSystemColors && GetUiColor(type) is { } color ? color : accent.Update(brightness, saturation);
+
+        bool dark = theme == ApplicationTheme.Dark;
         Apply(
-            UiApplication.Current.Resources,
-            applicationTheme,
-            systemAccent,
-            primaryAccent,
-            secondaryAccent,
-            tertiaryAccent
+            resources,
+            theme,
+            accent,
+            dark ? Shade(UIColorType.AccentLight1, 17, -30f) : Shade(UIColorType.AccentDark1, -10),
+            dark ? Shade(UIColorType.AccentLight2, 17, -45f) : Shade(UIColorType.AccentDark2, -25),
+            dark ? Shade(UIColorType.AccentLight3, 17, -65f) : Shade(UIColorType.AccentDark3, -40)
         );
     }
 
@@ -292,99 +274,175 @@ public static class ApplicationAccentColorManager
         Color tertiaryAccent
     )
     {
-        if (resources is null)
+        ArgumentNullException.ThrowIfNull(resources);
+        if (applicationTheme == ApplicationTheme.HighContrast)
         {
-            throw new ArgumentNullException(nameof(resources));
+            RemoveAccent(resources);
+            return;
         }
 
-        System.Diagnostics.Debug.WriteLine("INFO | SystemAccentColor: " + systemAccent, "Wpf.Ui.Accent");
-        System.Diagnostics.Debug.WriteLine(
-            "INFO | SystemAccentColorPrimary: " + primaryAccent,
-            "Wpf.Ui.Accent"
+        var palette = new AccentResources();
+        bool dark = applicationTheme == ApplicationTheme.Dark;
+        Color fill = dark ? secondaryAccent : primaryAccent;
+        Color hover = dark ? primaryAccent : secondaryAccent;
+        Color text = ForegroundFor(fill);
+
+        // A shared brush can keep its old Color after an application dictionary swap.
+        // Replace the control brushes and their colors together.
+        palette.SetColor(
+            "SystemAccentColor",
+            systemAccent,
+            "SystemAccentBrush",
+            "AccentFillColorSelectedTextBackgroundBrush"
         );
-        System.Diagnostics.Debug.WriteLine(
-            "INFO | SystemAccentColorSecondary: " + secondaryAccent,
-            "Wpf.Ui.Accent"
+        palette.SetColor(
+            "SystemAccentColorPrimary",
+            primaryAccent,
+            "AccentTextFillColorTertiaryBrush",
+            "BadgeBackground",
+            "CalendarViewSelectedBackground",
+            "CalendarViewSelectedBorderBrush",
+            "CalendarViewTodayBackground",
+            "CheckBoxCheckBackgroundFillChecked",
+            "ComboBoxItemPillFillBrush",
+            "HyperlinkButtonForegroundPressed",
+            "InfoBarInformationalSeverityIconBackground",
+            "ListBoxItemSelectedBackgroundThemeBrush",
+            "ListViewItemPillFillBrush",
+            "NavigationViewSelectionIndicatorForeground",
+            "ProgressBarForeground",
+            "ProgressRingForegroundThemeBrush",
+            "RadioButtonOuterEllipseCheckedStroke",
+            "RatingControlSelectedForeground",
+            "SliderThumbBackground",
+            "TextControlFocusedBorderBrush",
+            "ThumbRateForeground",
+            "ToggleButtonBackgroundChecked",
+            "ToggleSwitchStrokeOn",
+            "ToggleSwitchFillOn",
+            "TreeViewItemSelectionIndicatorForeground"
         );
-        System.Diagnostics.Debug.WriteLine(
-            "INFO | SystemAccentColorTertiary: " + tertiaryAccent,
-            "Wpf.Ui.Accent"
+        palette["ListBoxItemSelectedBackgroundColor"] = primaryAccent;
+        palette.SetColor(
+            "SystemAccentColorSecondary",
+            secondaryAccent,
+            "AccentTextFillColorPrimaryBrush",
+            "SystemFillColorAttentionBrush",
+            "ComboBoxBorderBrushFocused",
+            "HyperlinkButtonForeground",
+            "ToggleButtonBackgroundCheckedPointerOver",
+            "ToggleSwitchFillOnPointerOver",
+            "ToggleSwitchStrokeOnPointerOver"
+        );
+        palette.SetColor(
+            "SystemAccentColorTertiary",
+            tertiaryAccent,
+            "AccentTextFillColorSecondaryBrush",
+            "HyperlinkButtonForegroundPointerOver",
+            "ToggleButtonBackgroundCheckedPressed"
+        );
+        palette.SetColor("AccentFillColorDefault", fill, "AccentButtonBackground");
+        palette.SetColor(
+            "AccentFillColorSecondary",
+            hover,
+            "AccentButtonBackgroundPointerOver",
+            "CalendarViewSelectedBackgroundPointerOver",
+            "CheckBoxCheckBackgroundFillCheckedPointerOver",
+            "SliderThumbBackgroundPointerOver"
+        );
+        palette.SetColor(
+            "AccentFillColorTertiary",
+            tertiaryAccent,
+            "AccentButtonBackgroundPressed",
+            "CheckBoxCheckBackgroundFillCheckedPressed",
+            "RadioButtonOuterEllipseCheckedStrokePointerOver",
+            "ToggleSwitchStrokeOnPressed",
+            "ToggleSwitchFillOnPressed"
+        );
+        palette.SetColor("TextOnAccentFillColorPrimary", text, "AccentButtonForeground");
+        palette.SetColor("TextOnAccentFillColorSecondary", Color.FromArgb(0xB3, text.R, text.G, text.B));
+        palette.SetColor("TextOnAccentFillColorDisabled", Color.FromArgb(0x80, text.R, text.G, text.B));
+        palette.SetColor("TextOnAccentFillColorSelectedText", ForegroundFor(systemAccent));
+        palette.SetColor("AccentTextFillColorDisabled", Color.FromArgb(0x5D, text.R, text.G, text.B));
+        palette.SetForeground(
+            primaryAccent,
+            "BadgeForeground",
+            "CalendarViewTodayForeground",
+            "CheckBoxCheckGlyphForeground",
+            "ListBoxItemSelectedForegroundThemeBrush",
+            "RadioButtonCheckGlyphFill",
+            "ToggleButtonForegroundChecked",
+            "ToggleSwitchKnobFillOn"
+        );
+        palette.SetForeground(
+            secondaryAccent,
+            "ToggleButtonForegroundCheckedPointerOver",
+            "ToggleSwitchKnobFillOnPointerOver"
+        );
+        palette.SetForeground(
+            hover,
+            "AccentButtonForegroundPointerOver",
+            "CheckBoxCheckGlyphForegroundPointerOver"
+        );
+        palette.SetForeground(
+            tertiaryAccent,
+            "AccentButtonForegroundPressed",
+            "CheckBoxCheckGlyphForegroundPressed",
+            "RadioButtonCheckGlyphFillPointerOver",
+            "ToggleButtonForegroundCheckedPressed",
+            "ToggleSwitchKnobFillOnPressed"
         );
 
-        if (secondaryAccent.GetBrightness() > BackgroundBrightnessThresholdValue)
-        {
-            System.Diagnostics.Debug.WriteLine("INFO | Text on accent is DARK", "Wpf.Ui.Accent");
-            resources["TextOnAccentFillColorPrimary"] = Color.FromArgb(0xFF, 0x00, 0x00, 0x00);
-            resources["TextOnAccentFillColorSecondary"] = Color.FromArgb(0x80, 0x00, 0x00, 0x00);
-            resources["TextOnAccentFillColorDisabled"] = Color.FromArgb(0x77, 0x00, 0x00, 0x00);
-            resources["TextOnAccentFillColorSelectedText"] = Color.FromArgb(0x00, 0x00, 0x00, 0x00);
-            resources["AccentTextFillColorDisabled"] = Color.FromArgb(0x5D, 0x00, 0x00, 0x00);
-        }
-        else
-        {
-            System.Diagnostics.Debug.WriteLine("INFO | Text on accent is LIGHT", "Wpf.Ui.Accent");
-            resources["TextOnAccentFillColorPrimary"] = Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF);
-            resources["TextOnAccentFillColorSecondary"] = Color.FromArgb(0x80, 0xFF, 0xFF, 0xFF);
-            resources["TextOnAccentFillColorDisabled"] = Color.FromArgb(0x87, 0xFF, 0xFF, 0xFF);
-            resources["TextOnAccentFillColorSelectedText"] = Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF);
-            resources["AccentTextFillColorDisabled"] = Color.FromArgb(0x5D, 0xFF, 0xFF, 0xFF);
-        }
-
-        resources["SystemAccentColor"] = systemAccent;
-        resources["SystemAccentColorPrimary"] = primaryAccent;
-        resources["SystemAccentColorSecondary"] = secondaryAccent;
-        resources["SystemAccentColorTertiary"] = tertiaryAccent;
-        resources["ListBoxItemSelectedBackgroundColor"] = primaryAccent;
-
-        resources["SystemAccentBrush"] = systemAccent.ToBrush();
-        resources["SystemFillColorAttentionBrush"] = secondaryAccent.ToBrush();
-
-        resources["AccentTextFillColorPrimaryBrush"] = secondaryAccent.ToBrush();
-        resources["AccentTextFillColorSecondaryBrush"] = tertiaryAccent.ToBrush();
-        resources["AccentTextFillColorTertiaryBrush"] = primaryAccent.ToBrush();
-
-        resources["AccentFillColorSelectedTextBackgroundBrush"] = systemAccent.ToBrush();
-
-        Color themeAccent = applicationTheme == ApplicationTheme.Dark ? secondaryAccent : primaryAccent;
-        resources["AccentFillColorDefault"] = themeAccent;
-        resources["AccentFillColorDefaultBrush"] = themeAccent.ToBrush();
-        resources["AccentFillColorSecondary"] = Color.FromArgb(
-            229,
-            themeAccent.R,
-            themeAccent.G,
-            themeAccent.B
-        ); // 229 = 0.9 * 255
-        resources["AccentFillColorSecondaryBrush"] = themeAccent.ToBrush(0.9);
-        resources["AccentFillColorTertiary"] = Color.FromArgb(
-            204,
-            themeAccent.R,
-            themeAccent.G,
-            themeAccent.B
-        ); // 204 = 0.8 * 255
-        resources["AccentFillColorTertiaryBrush"] = themeAccent.ToBrush(0.8);
+        SetAccent(resources, palette);
     }
 
-    /// <summary>
-    /// Gets the color of the UI.
-    /// </summary>
-    /// <param name="colorType">Type of the color.</param>
-    private static Color? GetUiColor(UIColorType colorType)
+    internal static void RemoveAccent(ResourceDictionary resources) => SetAccent(resources, null);
+
+    private static void SetAccent(ResourceDictionary resources, AccentResources? palette)
     {
-        if (_isSupported)
+        Collection<ResourceDictionary> layers = resources.MergedDictionaries;
+        for (int i = layers.Count - 1; i >= 0; i--)
         {
-            try
+            if (layers[i] is not AccentResources)
             {
-                UIColor uiColor = _uisettings!.GetColorValue(colorType);
-                return Color.FromArgb(uiColor.A, uiColor.R, uiColor.G, uiColor.B);
+                continue;
             }
-            catch
+
+            if (palette is null)
             {
-                // We don't want to throw any exceptions here.
-                // If we can't get the instance, we can fallback to another method.
+                layers.RemoveAt(i);
+            }
+            else
+            {
+                layers[i] = palette;
+                palette = null;
             }
         }
 
-        return null;
+        if (palette is not null)
+        {
+            layers.Add(palette);
+        }
+    }
+
+    private static Color ForegroundFor(Color fill)
+    {
+        double luminance = (0.2126 * fill.ScR) + (0.7152 * fill.ScG) + (0.0722 * fill.ScB);
+        return (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05) ? Colors.Black : Colors.White;
+    }
+
+    internal static Color? GetUiColor(UIColorType colorType)
+    {
+        try
+        {
+            return _uisettings?.GetColorValue(colorType) is { } color
+                ? Color.FromArgb(color.A, color.R, color.G, color.B)
+                : null;
+        }
+        catch (COMException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -409,5 +467,29 @@ public static class ApplicationAccentColorManager
         }
 
         return winRtInstance;
+    }
+
+    private sealed class AccentResources : ResourceDictionary
+    {
+        internal void SetColor(string key, Color color, params ReadOnlySpan<string> brushKeys)
+        {
+            var brush = new SolidColorBrush(color);
+            brush.Freeze();
+            this[key] = color;
+            this[key + "Brush"] = brush;
+            foreach (string brushKey in brushKeys)
+            {
+                this[brushKey] = brush;
+            }
+        }
+
+        internal void SetForeground(Color background, params ReadOnlySpan<string> keys)
+        {
+            Brush brush = ForegroundFor(background) == Colors.White ? Brushes.White : Brushes.Black;
+            foreach (string key in keys)
+            {
+                this[key] = brush;
+            }
+        }
     }
 }

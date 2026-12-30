@@ -7,6 +7,7 @@
    and is intended for use on Windows systems only.
    This Source Code is partially based on the source code provided by the .NET Foundation. */
 
+using System.Runtime.InteropServices;
 using Microsoft.Win32;
 using Windows.Win32;
 using Windows.Win32.Foundation;
@@ -288,70 +289,42 @@ internal static class UnsafeNativeMethods
         return Color.FromArgb(0xff, 0x00, 0x78, 0xd7);
     }
 
-    /// <summary>
-    /// Tries to set taskbar state for the selected window handle.
-    /// </summary>
-    /// <param name="hWnd">Window handle.</param>
-    /// <param name="taskbarFlag">Taskbar flag.</param>
-    internal static bool SetTaskbarState(IntPtr hWnd, TBPFLAG taskbarFlag)
+    internal static bool SetTaskbarState(IntPtr hWnd, TBPFLAG taskbarFlag) =>
+        SetTaskbarValue(hWnd, taskbarFlag, null, 0);
+
+    internal static bool SetTaskbarValue(IntPtr hWnd, TBPFLAG taskbarFlag, int? current, int total)
     {
-        if (hWnd == IntPtr.Zero)
+        var window = new HWND(hWnd);
+        if (hWnd == IntPtr.Zero || !PInvoke.IsWindow(window))
         {
             return false;
         }
 
-        if (!PInvoke.IsWindow(new HWND(hWnd)))
+        try
         {
+            if (new TaskbarList() is not ITaskbarList4 taskbarList)
+            {
+                return false;
+            }
+
+            taskbarList.HrInit();
+            taskbarList.SetProgressState(window, taskbarFlag);
+
+            if (
+                current is int value
+                && taskbarFlag is not TBPFLAG.TBPF_INDETERMINATE and not TBPFLAG.TBPF_NOPROGRESS
+            )
+            {
+                taskbarList.SetProgressValue(window, Convert.ToUInt64(value), Convert.ToUInt64(total));
+            }
+
+            return true;
+        }
+        catch (Exception ex) when (ex is COMException or NotImplementedException)
+        {
+            // A desktop without Explorer can return E_NOTIMPL from HrInit.
             return false;
         }
-
-        if (new TaskbarList() is not ITaskbarList4 taskbarList)
-        {
-            return false;
-        }
-
-        taskbarList.HrInit();
-        taskbarList.SetProgressState(new HWND(hWnd), taskbarFlag);
-
-        return true;
-    }
-
-    /// <summary>
-    /// Updates the taskbar progress bar value for a window.
-    /// </summary>
-    /// <param name="hWnd">The handle to the window.</param>
-    /// <param name="taskbarFlag">Progress state flag (paused, etc).</param>
-    /// <param name="current">Current progress value.</param>
-    /// <param name="total">Maximum progress value.</param>
-    /// <returns>True if successful updated, otherwise false.</returns>
-    internal static bool SetTaskbarValue(IntPtr hWnd, TBPFLAG taskbarFlag, int current, int total)
-    {
-        if (hWnd == IntPtr.Zero)
-        {
-            return false;
-        }
-
-        if (!PInvoke.IsWindow(new HWND(hWnd)))
-        {
-            return false;
-        }
-
-        /* TODO: Get existing taskbar class */
-
-        if (new TaskbarList() is not ITaskbarList4 taskbarList)
-        {
-            return false;
-        }
-
-        taskbarList.HrInit();
-        taskbarList.SetProgressState(new HWND(hWnd), taskbarFlag);
-
-        if (taskbarFlag is not TBPFLAG.TBPF_INDETERMINATE and not TBPFLAG.TBPF_NOPROGRESS)
-        {
-            taskbarList.SetProgressValue(new HWND(hWnd), Convert.ToUInt64(current), Convert.ToUInt64(total));
-        }
-
-        return true;
     }
 
     public static unsafe bool RemoveWindowCaption(IntPtr hWnd)
