@@ -125,21 +125,31 @@ public class SplitButton : Button
             return;
         }
 
-        if (_contextMenu != null)
+        ContextMenu? previous = _contextMenu;
+        if (previous != null)
         {
-            _contextMenu.Opened -= OnContextMenuOpened;
-            _contextMenu.Closed -= OnContextMenuClosed;
-            if (_contextMenu.IsOpen && _contextMenu.PlacementTarget == this)
-            {
-                _contextMenu.SetCurrentValue(ContextMenu.IsOpenProperty, false);
-            }
+            previous.Opened -= OnContextMenuOpened;
+            previous.Closed -= OnContextMenuClosed;
         }
 
         _contextMenu = menu;
-        if (_contextMenu != null)
+        if (menu != null)
         {
-            _contextMenu.Opened += OnContextMenuOpened;
-            _contextMenu.Closed += OnContextMenuClosed;
+            menu.Opened += OnContextMenuOpened;
+            menu.Closed += OnContextMenuClosed;
+        }
+
+        if (previous?.PlacementTarget == this)
+        {
+            if (previous.IsOpen)
+            {
+                previous.SetCurrentValue(ContextMenu.IsOpenProperty, false);
+            }
+
+            if (_contextMenu != previous && previous.PlacementTarget == this)
+            {
+                previous.InvalidateProperty(ContextMenu.PlacementTargetProperty);
+            }
         }
 
         UpdateDropDownState();

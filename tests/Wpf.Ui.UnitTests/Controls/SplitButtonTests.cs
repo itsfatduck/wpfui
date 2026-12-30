@@ -129,6 +129,7 @@ public class SplitButtonTests
                 Command = command,
                 Flyout = menu,
             };
+            menu.SetBinding(ContextMenu.PlacementTargetProperty, new Binding { Source = window });
             window.Tag = false;
             button.SetBinding(
                 SplitButton.IsDropDownOpenProperty,
@@ -164,6 +165,11 @@ public class SplitButtonTests
             command.DidNotReceive().Execute(null);
             Press(button, Key.Enter);
             command.Received(1).Execute(null);
+
+            window.Content = null;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Same(window, menu.PlacementTarget);
+            Assert.True(BindingOperations.IsDataBound(menu, ContextMenu.PlacementTargetProperty));
         });
 
     private static bool Press(UIElement target, Key key, bool alt = false)

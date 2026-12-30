@@ -18,6 +18,8 @@ public class DropDownButton : Button
 
     public DropDownButton()
     {
+        Loaded += (_, _) => SetContextMenu(Flyout as ContextMenu);
+        Unloaded += (_, _) => SetContextMenu(null);
         PreviewMouseLeftButtonUp += OnPreviewMouseLeftButtonUp;
     }
 
@@ -73,39 +75,77 @@ public class DropDownButton : Button
     /// <param name="value">The new value of <see cref="FlyoutProperty"/>.</param>
     protected virtual void OnFlyoutChanged(object value)
     {
-        if (value is ContextMenu contextMenu)
+        if (IsLoaded)
         {
-            _contextMenu = contextMenu;
-            _contextMenu.Opened += OnContextMenuOpened;
-            _contextMenu.Closed += OnContextMenuClosed;
+            SetContextMenu(value as ContextMenu);
         }
     }
 
-    protected virtual void OnContextMenuClosed(object sender, RoutedEventArgs e)
+    private void SetContextMenu(ContextMenu? menu)
     {
-        SetCurrentValue(IsDropDownOpenProperty, false);
+        if (_contextMenu == menu)
+        {
+            return;
+        }
+
+        ContextMenu? previous = _contextMenu;
+        if (previous != null)
+        {
+            previous.Opened -= OnContextMenuOpened;
+            previous.Closed -= OnContextMenuClosed;
+        }
+
+        _contextMenu = menu;
+        if (menu != null)
+        {
+            menu.Opened += OnContextMenuOpened;
+            menu.Closed += OnContextMenuClosed;
+        }
+
+        if (previous?.PlacementTarget == this)
+        {
+            if (previous.IsOpen)
+            {
+                previous.SetCurrentValue(ContextMenu.IsOpenProperty, false);
+            }
+
+            if (_contextMenu != previous && previous.PlacementTarget == this)
+            {
+                previous.InvalidateProperty(ContextMenu.PlacementTargetProperty);
+            }
+        }
+
+        UpdateDropDownState();
     }
 
-    protected virtual void OnContextMenuOpened(object sender, RoutedEventArgs e)
+    private void UpdateDropDownState()
     {
-        SetCurrentValue(IsDropDownOpenProperty, true);
+        bool isOpen = _contextMenu is { IsOpen: true } && _contextMenu.PlacementTarget == this;
+        if (IsDropDownOpen != isOpen)
+        {
+            SetCurrentValue(IsDropDownOpenProperty, isOpen);
+        }
     }
+
+    protected virtual void OnContextMenuClosed(object sender, RoutedEventArgs e) => UpdateDropDownState();
+
+    protected virtual void OnContextMenuOpened(object sender, RoutedEventArgs e) => UpdateDropDownState();
 
     protected virtual void OnIsDropDownOpenChanged(bool currentValue) { }
 
     private void OnPreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
-        if (_contextMenu is null)
+        if (!IsEnabled || _contextMenu is not { IsOpen: false } menu)
         {
             return;
         }
 
-        _contextMenu.SetCurrentValue(MinWidthProperty, ActualWidth);
-        _contextMenu.SetCurrentValue(ContextMenu.PlacementTargetProperty, this);
-        _contextMenu.SetCurrentValue(
+        menu.SetCurrentValue(MinWidthProperty, ActualWidth);
+        menu.SetCurrentValue(ContextMenu.PlacementTargetProperty, this);
+        menu.SetCurrentValue(
             ContextMenu.PlacementProperty,
             System.Windows.Controls.Primitives.PlacementMode.Bottom
         );
-        _contextMenu.SetCurrentValue(ContextMenu.IsOpenProperty, true);
+        menu.SetCurrentValue(ContextMenu.IsOpenProperty, true);
     }
 }
