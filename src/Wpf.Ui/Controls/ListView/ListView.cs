@@ -69,22 +69,22 @@ public class ListView : System.Windows.Controls.ListView
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        Loaded -= OnLoaded; // prevent memory leaks
+        if (_descriptor is null)
+        {
+            _descriptor = DependencyPropertyDescriptor.FromProperty(
+                System.Windows.Controls.ListView.ViewProperty,
+                typeof(System.Windows.Controls.ListView)
+            );
+            _descriptor?.AddValueChanged(this, OnViewPropertyChanged);
+        }
 
-        // Setup initial ViewState and hook into View property changes
-        _descriptor = DependencyPropertyDescriptor.FromProperty(
-            System.Windows.Controls.ListView.ViewProperty,
-            typeof(System.Windows.Controls.ListView)
-        );
-        _descriptor?.AddValueChanged(this, OnViewPropertyChanged);
-        UpdateViewState(); // set the initial state
+        UpdateViewState();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
-        Unloaded -= OnUnloaded;
-
         _descriptor?.RemoveValueChanged(this, OnViewPropertyChanged);
+        _descriptor = null;
     }
 
     private void OnViewPropertyChanged(object? sender, EventArgs e)

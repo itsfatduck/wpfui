@@ -249,9 +249,10 @@ public class AutoSuggestBox : ItemsControl, IIconControl
     protected ListView? SuggestionsList { get; set; } = null!;
 
     private bool _changingTextAfterSuggestionChosen;
-    private bool _isChangedTextOutSideOfTextBox;
+    private bool _updatingEditorText;
     private object? _selectedItem;
-    private bool? _isHwndHookSubscribed;
+    private HwndSource? _windowSource;
+    private bool _templateActive;
 
     public AutoSuggestBox()
     {
@@ -259,6 +260,7 @@ public class AutoSuggestBox : ItemsControl, IIconControl
         {
             var self = (AutoSuggestBox)sender;
 
+            self._templateActive = true;
             self.AcquireTemplateResources();
         };
 
@@ -266,6 +268,7 @@ public class AutoSuggestBox : ItemsControl, IIconControl
         {
             var self = (AutoSuggestBox)sender;
 
+            self._templateActive = false;
             self.ReleaseTemplateResources();
         };
 
@@ -274,14 +277,21 @@ public class AutoSuggestBox : ItemsControl, IIconControl
 
     public override void OnApplyTemplate()
     {
+        if (_templateActive)
+        {
+            ReleaseTemplateResources();
+        }
+
         base.OnApplyTemplate();
 
         TextBox = GetTemplateChild<TextBox>(ElementTextBox);
         SuggestionsPopup = GetTemplateChild<Popup>(ElementSuggestionsPopup);
         SuggestionsList = GetTemplateChild<ListView>(ElementSuggestionsList);
-        _isHwndHookSubscribed = false;
 
-        AcquireTemplateResources();
+        if (_templateActive)
+        {
+            AcquireTemplateResources();
+        }
     }
 
     /// <inheritdoc cref="UIElement.Focus" />
@@ -332,11 +342,10 @@ public class AutoSuggestBox : ItemsControl, IIconControl
             SuggestionsList.PreviewMouseLeftButtonUp += SuggestionsListOnPreviewMouseLeftButtonUp;
         }
 
-        if (_isHwndHookSubscribed.HasValue && !_isHwndHookSubscribed.Value)
+        if (_windowSource is null && PresentationSource.FromVisual(this) is HwndSource source)
         {
-            var hwnd = (HwndSource)PresentationSource.FromVisual(this)!;
-            hwnd.AddHook(Hook);
-            _isHwndHookSubscribed = true;
+            source.AddHook(Hook);
+            _windowSource = source;
         }
     }
 
@@ -357,14 +366,12 @@ public class AutoSuggestBox : ItemsControl, IIconControl
             SuggestionsList.PreviewMouseLeftButtonUp -= SuggestionsListOnPreviewMouseLeftButtonUp;
         }
 
-        if (
-            (_isHwndHookSubscribed.HasValue && _isHwndHookSubscribed.Value)
-            && PresentationSource.FromVisual(this) is HwndSource source
-        )
+        if (_windowSource is { IsDisposed: false })
         {
-            source.RemoveHook(Hook);
-            _isHwndHookSubscribed = false;
+            _windowSource.RemoveHook(Hook);
         }
+
+        _windowSource = null;
     }
 
     /// <summary>
@@ -456,6 +463,11 @@ public class AutoSuggestBox : ItemsControl, IIconControl
 
     private void TextBoxOnTextChanged(object sender, TextChangedEventArgs e)
     {
+        if (sender is not TextBox editor || editor != TextBox || editor.TemplatedParent != this)
+        {
+            return;
+        }
+
         AutoSuggestionBoxTextChangeReason changeReason = AutoSuggestionBoxTextChangeReason.UserInput;
 
         if (_changingTextAfterSuggestionChosen)
@@ -463,12 +475,12 @@ public class AutoSuggestBox : ItemsControl, IIconControl
             changeReason = AutoSuggestionBoxTextChangeReason.SuggestionChosen;
         }
 
-        if (_isChangedTextOutSideOfTextBox)
+        if (_updatingEditorText)
         {
             changeReason = AutoSuggestionBoxTextChangeReason.ProgrammaticChange;
         }
 
-        OnTextChanged(changeReason, TextBox!.Text);
+        OnTextChanged(changeReason, editor.Text);
 
         SuggestionsList!.SetCurrentValue(Selector.SelectedItemProperty, null);
 
@@ -600,20 +612,25 @@ public class AutoSuggestBox : ItemsControl, IIconControl
         var self = (AutoSuggestBox)d;
         var newText = (string)e.NewValue;
 
-        if (self.TextBox is null)
+        // A two-way binding can update its source before the editor exposes the new text.
+        if (
+            self.TextBox is not { } editor
+            || editor.TemplatedParent != self
+            || editor.Text == newText
+            || editor.GetBindingExpression(System.Windows.Controls.TextBox.TextProperty)?.IsDirty == true
+        )
         {
             return;
         }
 
-        if (self.TextBox.Text == newText)
+        self._updatingEditorText = true;
+        try
         {
-            return;
+            editor.SetCurrentValue(System.Windows.Controls.TextBox.TextProperty, newText);
         }
-
-        self._isChangedTextOutSideOfTextBox = true;
-
-        self.TextBox.SetCurrentValue(System.Windows.Controls.TextBox.TextProperty, newText);
-
-        self._isChangedTextOutSideOfTextBox = false;
+        finally
+        {
+            self._updatingEditorText = false;
+        }
     }
 }

@@ -6,6 +6,7 @@
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
+using System.Windows.Input;
 using System.Windows.Threading;
 
 namespace Wpf.Ui.Controls;
@@ -42,16 +43,31 @@ internal class CardActionAutomationPeer : FrameworkElementAutomationPeer, IInvok
             throw new ElementNotEnabledException();
         }
 
-        // Async call of click event
-        // In ClickHandler opens a dialog and suspend the execution we don't want to block this thread
-        Dispatcher.BeginInvoke(
-            DispatcherPriority.Input,
-            new DispatcherOperationCallback(_ =>
+        var card = (CardAction)Owner;
+        if (!card.IsLoaded || !card.IsVisible || PresentationSource.FromVisual(card) is not { } source)
+        {
+            throw new ElementNotAvailableException();
+        }
+
+        ICommand? command = card.Command;
+        object? parameter = card.CommandParameter;
+        IInputElement? target = card.CommandTarget;
+        object? context = card.DataContext;
+        _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            if (
+                card.IsLoaded
+                && card.IsVisible
+                && card.IsEnabled
+                && PresentationSource.FromVisual(card) == source
+                && ReferenceEquals(card.DataContext, context)
+                && card.Command == command
+                && ReferenceEquals(card.CommandParameter, parameter)
+                && ReferenceEquals(card.CommandTarget, target)
+            )
             {
-                ((CardAction)Owner).AutomationClick();
-                return null;
-            }),
-            null
-        );
+                card.AutomationClick();
+            }
+        });
     }
 }
