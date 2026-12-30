@@ -4,6 +4,8 @@
 // All Rights Reserved.
 
 using System.Reflection;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
@@ -580,6 +582,201 @@ public class ContentDialogTests
             Assert.False(surface.RenderTransform.HasAnimatedProperties);
             dialog.Hide();
             Assert.Equal(ContentDialogResult.None, await showing);
+        });
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public Task ReopeningFromSiblingRestoration_KeepsSiblingsLockedUntilTheLastClose(
+        bool legacy,
+        bool switchHost
+    ) =>
+        ControlTestWindow.RunWithFocusAsync(async window =>
+        {
+            FrameworkElement host = CreateHost(legacy);
+            var trigger = new System.Windows.Controls.Button { Content = "Details" };
+            var other = new Border();
+            var unavailable = new Border { IsEnabled = false };
+            FrameworkElement nextHost = switchHost ? CreateHost(!legacy) : host;
+            var panel = new Grid { Children = { trigger, other, unavailable, host } };
+            if (switchHost)
+            {
+                panel.Children.Add(nextHost);
+            }
+
+            window.Content = panel;
+            var binding = new CommandBinding(ApplicationCommands.Open);
+            window.CommandBindings.Add(binding);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.True(trigger.Focus());
+            ContentDialog first = CreateDialog(host);
+            ContentDialog next = CreateDialog(nextHost);
+            first.CloseButtonText = next.CloseButtonText = "OK";
+            Task<ContentDialogResult>? reopened = null;
+            trigger.IsEnabledChanged += (_, e) =>
+            {
+                if ((bool)e.NewValue && reopened is null)
+                {
+                    reopened = next.ShowAsync(TestContext.Current.CancellationToken);
+                }
+            };
+
+            Task<ContentDialogResult> shown = first.ShowAsync(TestContext.Current.CancellationToken);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.False(trigger.IsEnabled);
+            first.Hide();
+            await shown;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+            Assert.NotNull(reopened);
+            Assert.True(next.IsEnabled);
+            Assert.True(next.IsKeyboardFocusWithin);
+            Assert.False(trigger.IsEnabled);
+            Assert.False(other.IsEnabled);
+            Assert.Empty(window.CommandBindings);
+            next.Hide();
+            await reopened;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.True(trigger.IsEnabled);
+            Assert.True(other.IsEnabled);
+            Assert.False(unavailable.IsEnabled);
+            Assert.Same(binding, Assert.Single(window.CommandBindings.Cast<CommandBinding>()));
+            Assert.Same(trigger, Keyboard.FocusedElement);
+        });
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public Task Handoff_EnablesTheNextHostInsideAnInitiallyLockedPanel(bool fromEnable, bool legacy) =>
+        ControlTestWindow.RunWithFocusAsync(async window =>
+        {
+            var trigger = new System.Windows.Controls.Button();
+            FrameworkElement host = CreateHost(legacy);
+            FrameworkElement nextHost = CreateHost(!legacy);
+            var extra = new System.Windows.Controls.Button();
+            var wrapper = new Grid { Children = { extra, nextHost } };
+            window.Content = new Grid { Children = { trigger, wrapper, host } };
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.True(trigger.Focus());
+            ContentDialog first = CreateDialog(host);
+            ContentDialog next = CreateDialog(nextHost);
+            first.CloseButtonText = next.CloseButtonText = "OK";
+            Task<ContentDialogResult> shown = first.ShowAsync(TestContext.Current.CancellationToken);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.False(wrapper.IsEnabled);
+
+            Task<ContentDialogResult>? reopened = null;
+            if (fromEnable)
+            {
+                trigger.IsEnabledChanged += (_, e) =>
+                {
+                    if ((bool)e.NewValue && reopened is null)
+                    {
+                        reopened = next.ShowAsync(TestContext.Current.CancellationToken);
+                    }
+                };
+            }
+
+            first.Hide();
+            if (!fromEnable)
+            {
+                reopened = next.ShowAsync(TestContext.Current.CancellationToken);
+            }
+
+            await shown;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.NotNull(reopened);
+            Assert.True(next.IsEnabled);
+            Assert.True(next.IsKeyboardFocusWithin);
+            Assert.False(extra.IsEnabled);
+            next.Hide();
+            await reopened;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.True(trigger.IsEnabled);
+            Assert.True(wrapper.IsEnabled);
+            Assert.True(extra.IsEnabled);
+        });
+
+    [Fact]
+    public Task ReopeningAfterOriginalTargetUnloads_RestoresTheNewTarget() =>
+        ControlTestWindow.RunWithFocusAsync(async window =>
+        {
+            var original = new System.Windows.Controls.Button();
+            var trigger = new System.Windows.Controls.Button();
+            FrameworkElement host = CreateHost(false);
+            var panel = new Grid { Children = { original, trigger, host } };
+            window.Content = panel;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.True(original.Focus());
+
+            ContentDialog first = CreateDialog(host);
+            ContentDialog next = CreateDialog(host);
+            first.CloseButtonText = next.CloseButtonText = "OK";
+            Task<ContentDialogResult> shown = first.ShowAsync(TestContext.Current.CancellationToken);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            panel.Children.Remove(original);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.False(original.IsLoaded);
+
+            Task<ContentDialogResult>? reopened = null;
+            trigger.IsEnabledChanged += (_, e) =>
+            {
+                if ((bool)e.NewValue && reopened is null)
+                {
+                    Assert.True(trigger.Focus());
+                    reopened = next.ShowAsync(TestContext.Current.CancellationToken);
+                }
+            };
+            first.Hide();
+            await shown;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.NotNull(reopened);
+            Assert.True(next.IsKeyboardFocusWithin);
+            next.Hide();
+            await reopened;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Same(trigger, Keyboard.FocusedElement);
+        });
+
+    [Fact]
+    public Task Closing_ReevaluatesTheCurrentSiblingBinding() =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            var source = new Border();
+            var sibling = new Border();
+            sibling.SetBinding(
+                UIElement.IsEnabledProperty,
+                new Binding(nameof(source.IsEnabled)) { Source = source }
+            );
+            var host = new ContentDialogHost { IsDisableSiblingsEnabled = true };
+            window.Content = new Grid { Children = { sibling, host } };
+            var dialog = new ContentDialog(host);
+            Task<ContentDialogResult> shown = dialog.ShowAsync(TestContext.Current.CancellationToken);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.False(sibling.IsEnabled);
+            source.IsEnabled = false;
+            dialog.Hide();
+            await shown;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+            Assert.False(sibling.IsEnabled);
+            source.IsEnabled = true;
+            Assert.True(sibling.IsEnabled);
+        });
+
+    [Fact]
+    public Task DialogPeer_ExposesOnlySupportedWindowPatterns() =>
+        ControlTestWindow.RunAsync(window =>
+        {
+            var dialog = new ContentDialog();
+            AutomationPeer peer = UIElementAutomationPeer.CreatePeerForElement(dialog);
+            Assert.IsAssignableFrom<IWindowProvider>(peer.GetPattern(PatternInterface.Window));
+            Assert.Null(peer.GetPattern(PatternInterface.ScrollItem));
+            return Task.CompletedTask;
         });
 
     private static FrameworkElement CreateHost(bool legacy)

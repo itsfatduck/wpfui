@@ -144,17 +144,8 @@ internal sealed class ContentDialogAutomationPeer : UIElementAutomationPeer, IWi
     /// </summary>
     /// <param name="pattern">The requested automation pattern.</param>
     /// <returns>An object implementing the requested pattern or <see langword="null"/> when not supported.</returns>
-    public override object? GetPattern(PatternInterface pattern)
-    {
-        // Include PatternInterface.ScrollItem to align with WinUI3 behavior: WinUI3 exposes this pattern
-        // for dialog-like popups, and exposing it here helps automation clients that rely on that behavior.
-        if (pattern is PatternInterface.Window or PatternInterface.ScrollItem)
-        {
-            return this;
-        }
-
-        return null;
-    }
+    public override object? GetPattern(PatternInterface pattern) =>
+        pattern == PatternInterface.Window ? this : null;
 
     /// <summary>
     /// Closes the associated <see cref="ContentDialog"/>.

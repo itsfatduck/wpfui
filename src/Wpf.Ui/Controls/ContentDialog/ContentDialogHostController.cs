@@ -86,7 +86,7 @@ internal sealed class ContentDialogHostController
             }
             else if (!_isDisableSiblingsEnabled && _siblingsIsDisabled)
             {
-                RestoreDialogHostSiblings();
+                RestoreDialogHostSiblings(_window);
             }
         }
     }
@@ -148,8 +148,15 @@ internal sealed class ContentDialogHostController
             if (IsDisableSiblingsEnabled)
             {
                 // Carry the disabled siblings through the handoff without briefly enabling them.
-                _disabledElements.UnionWith(previous._disabledElements);
-                previous._disabledElements.Clear();
+                foreach (DependencyObject sibling in previous._disabledElements)
+                {
+                    if (CanDisableSibling(sibling))
+                    {
+                        _disabledElements.Add(sibling);
+                    }
+                }
+
+                previous._disabledElements.ExceptWith(_disabledElements);
             }
 
             previous.DetachWindow();
@@ -204,7 +211,7 @@ internal sealed class ContentDialogHostController
         UnblockHostWindowInput(window);
         if (_siblingsIsDisabled)
         {
-            RestoreDialogHostSiblings();
+            RestoreDialogHostSiblings(window);
         }
     }
 
@@ -214,7 +221,23 @@ internal sealed class ContentDialogHostController
         var target = _focusTarget;
         ReleaseWindowInput();
 
-        // Restoring a sibling's IsEnabled can itself open a new dialog.
+        // A sibling's IsEnabledChanged can open another dialog while focus is on the window.
+        if (target?.Owner.GetValue(ActiveControllerProperty) is ContentDialogHostController next)
+        {
+            if (next != this)
+            {
+                ClearFocusTarget();
+            }
+
+            if (target.Owner.IsActive && (next._focusTarget is null || next._focusTarget.Element == target.Owner))
+            {
+                next.ClearFocusTarget();
+                next.TrackFocus(target);
+            }
+
+            return;
+        }
+
         if (target is not null && ReferenceEquals(target, _focusTarget))
         {
             RestoreFocus();
@@ -376,34 +399,43 @@ internal sealed class ContentDialogHostController
         _siblingsIsDisabled = true;
     }
 
-    private void RestoreDialogHostSiblings()
+    private void RestoreDialogHostSiblings(Window window)
     {
-        foreach (var obj in _disabledElements)
-        {
-            switch (obj)
-            {
-                case UIElement ui:
-                    ui.SetCurrentValue(UIElement.IsEnabledProperty, true);
-                    break;
+        _siblingsIsDisabled = false;
+        DependencyObject[] siblings = [.. _disabledElements];
+        _disabledElements.Clear();
 
-                case FrameworkContentElement fce:
-                    fce.SetCurrentValue(ContentElement.IsEnabledProperty, true);
-                    break;
+        foreach (DependencyObject sibling in siblings)
+        {
+            // Re-enabling a sibling can synchronously open the next dialog.
+            if (
+                window.GetValue(ActiveControllerProperty) is ContentDialogHostController active
+                && active._siblingsIsDisabled
+                && active.CanDisableSibling(sibling)
+            )
+            {
+                active._disabledElements.Add(sibling);
+                continue;
             }
+
+            sibling.InvalidateProperty(
+                sibling is UIElement ? UIElement.IsEnabledProperty : ContentElement.IsEnabledProperty
+            );
         }
 
-        _disabledElements.Clear();
-        _siblingsIsDisabled = false;
+        // The new host may have scanned its siblings while their parent was still disabled.
+        if (window.GetValue(ActiveControllerProperty) is ContentDialogHostController { _siblingsIsDisabled: true } next)
+        {
+            next.DisableHostSiblings();
+        }
     }
+
+    private bool CanDisableSibling(DependencyObject element) =>
+        !IsPartOfHost(element) && !(element is Visual && _host.IsDescendantOf(element));
 
     private void DisableNonHostElement(DependencyObject? d)
     {
-        if (d == null)
-        {
-            return;
-        }
-
-        if (IsPartOfHost(d) || ReferenceEquals(d, _host))
+        if (d is null || !CanDisableSibling(d))
         {
             return;
         }

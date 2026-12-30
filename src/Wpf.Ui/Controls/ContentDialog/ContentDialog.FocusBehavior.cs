@@ -62,7 +62,8 @@ public partial class ContentDialog
     /// </summary>
     protected override void OnPreviewLostKeyboardFocus(KeyboardFocusChangedEventArgs e)
     {
-        if (_suppressFocusRestore)
+        // The next host can load before the old ShowAsync continuation clears its content.
+        if (_suppressFocusRestore || Tcs is { Task.IsCompleted: true })
         {
             return;
         }
@@ -77,21 +78,30 @@ public partial class ContentDialog
         {
             e.Handled = true;
 
+            var presentation = Tcs;
+            var oldFocus = e.OldFocus;
             _suppressFocusRestore = true;
 
             Dispatcher.BeginInvoke(
                 () =>
                 {
-                    if (e.OldFocus is { } old && IsFocusInsideDialogCore(old))
-                    {
-                        e.OldFocus.Focus();
-                    }
-                    else
-                    {
-                        Focus();
-                    }
-
                     _suppressFocusRestore = false;
+                    if (
+                        IsLoaded
+                        && window.IsActive
+                        && ReferenceEquals(Tcs, presentation)
+                        && presentation is not { Task.IsCompleted: true }
+                    )
+                    {
+                        if (oldFocus is not null && IsFocusInsideDialogCore(oldFocus))
+                        {
+                            oldFocus.Focus();
+                        }
+                        else
+                        {
+                            Focus();
+                        }
+                    }
                 },
                 DispatcherPriority.Input
             );
