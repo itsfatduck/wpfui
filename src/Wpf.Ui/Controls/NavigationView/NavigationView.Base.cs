@@ -507,14 +507,7 @@ public partial class NavigationView : System.Windows.Controls.Control, INavigati
             return;
         }
 
-        _ = PageIdOrTargetTagNavigationViewsDictionary.TryGetValue(
-            Journal[^1],
-            out INavigationViewItem? current
-        );
-        if (NavigationStack.Count > 1 && NavigationStack[0].IsMenuElement)
-        {
-            current = NavigationStack[0];
-        }
+        INavigationViewItem? current = NavigationStack.FirstOrDefault();
 
         NavigationViewItem? keep = current
             is NavigationViewItem { IsActive: true, NavigationViewItemParent: null } active

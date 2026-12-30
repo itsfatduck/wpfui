@@ -23,10 +23,8 @@ public partial class NavigationView
 
     private readonly NavigationCache _cache = new();
 
-    private readonly Dictionary<
-        INavigationViewItem,
-        List<INavigationViewItem?[]>
-    > _complexNavigationStackHistory = [];
+    // Repeated visits to the same page can have different breadcrumb parents.
+    private readonly Dictionary<int, INavigationViewItem[]> _journalParents = [];
 
     private IServiceProvider? _serviceProvider;
 
@@ -34,9 +32,13 @@ public partial class NavigationView
 
     private int _navigationVersion;
     private object? _pendingContent;
+    private bool _currentRouteRemoved;
+
+    // Removing a route leaves its page visible. The journal then ends at the previous page.
+    private int BackEntryIndex => Journal.Count - (_currentRouteRemoved ? 1 : 2);
 
     /// <inheritdoc />
-    public bool CanGoBack => Journal.Count > 1;
+    public bool CanGoBack => BackEntryIndex >= 0;
 
     /// <inheritdoc />
     public void SetPageProviderService(INavigationViewPageProvider navigationViewPageProvider) =>
@@ -126,17 +128,17 @@ public partial class NavigationView
     /// <inheritdoc />
     public virtual bool GoBack()
     {
-        if (Journal.Count <= 1)
+        if (!CanGoBack)
         {
             return false;
         }
 
-        string itemId = Journal[^2];
+        string itemId = Journal[BackEntryIndex];
         int version = _navigationVersion;
         OnBackRequested();
         return version == _navigationVersion
-            && Journal.Count >= 2
-            && Journal[^2] == itemId
+            && CanGoBack
+            && Journal[BackEntryIndex] == itemId
             && PageIdOrTargetTagNavigationViewsDictionary.TryGetValue(itemId, out INavigationViewItem? item)
             && NavigateInternal(item, null, false, true);
     }
@@ -145,7 +147,7 @@ public partial class NavigationView
     public virtual void ClearJournal()
     {
         Journal.Clear();
-        _complexNavigationStackHistory.Clear();
+        _journalParents.Clear();
         SetCurrentValue(IsBackEnabledProperty, CanGoBack);
     }
 
@@ -169,6 +171,11 @@ public partial class NavigationView
             }
         }
 
+        if (NavigationStack.Count > 0 && removed.Contains(NavigationStack[^1]))
+        {
+            _currentRouteRemoved = true;
+        }
+
         for (int i = NavigationStack.Count - 1; i >= 0; i--)
         {
             if (removed.Contains(NavigationStack[i]))
@@ -177,35 +184,34 @@ public partial class NavigationView
             }
         }
 
-        // A removed route can occur several times, or be an ancestor of a saved breadcrumb.
-        foreach ((INavigationViewItem key, List<INavigationViewItem?[]> entries) in _complexNavigationStackHistory)
+        int kept = 0;
+        for (int i = 0; i < Journal.Count; i++)
         {
-            for (int i = entries.Count - 1; i >= 0; i--)
+            string id = Journal[i];
+            _ = _journalParents.TryGetValue(i, out INavigationViewItem[]? parents);
+            _ = _journalParents.Remove(i);
+            if (!PageIdOrTargetTagNavigationViewsDictionary.ContainsKey(id))
             {
-                INavigationViewItem?[] entry = entries[i];
-                if (removed.Contains(key) || entry.Any(item => item is not null && removed.Contains(item)))
-                {
-                    entries.RemoveAt(i);
-                    System.Buffers.ArrayPool<INavigationViewItem?>.Shared.Return(entry, clearArray: true);
-                }
+                continue;
             }
 
-            if (entries.Count == 0)
+            // When removal brings two visits together, Back must follow the newer one.
+            if (kept > 0 && Journal[kept - 1] == id)
             {
-                _ = _complexNavigationStackHistory.Remove(key);
+                kept--;
+                _ = _journalParents.Remove(kept);
             }
+
+            Journal[kept] = id;
+            if (parents != null && !parents.Any(removed.Contains))
+            {
+                _journalParents.Add(kept, parents);
+            }
+
+            kept++;
         }
 
-        for (int i = Journal.Count - 1; i >= 0; i--)
-        {
-            if (
-                !PageIdOrTargetTagNavigationViewsDictionary.ContainsKey(Journal[i])
-                || (i + 1 < Journal.Count && Journal[i] == Journal[i + 1])
-            )
-            {
-                Journal.RemoveAt(i);
-            }
-        }
+        Journal.RemoveRange(kept, Journal.Count - kept);
 
         SetCurrentValue(IsBackEnabledProperty, CanGoBack);
         if (PageToNavigationItemDictionary.Values.Any(removed.Contains))
@@ -245,7 +251,7 @@ public partial class NavigationView
         bool isBackwardsNavigated = false
     )
     {
-        if (NavigationStack.Count > 0 && NavigationStack[^1] == viewItem)
+        if (!_currentRouteRemoved && NavigationStack.Count > 0 && NavigationStack[^1] == viewItem)
         {
             return false;
         }
@@ -274,17 +280,42 @@ public partial class NavigationView
 
         version = _navigationVersion;
         OnNavigated(pageInstance);
-        if (version != _navigationVersion || (wasMenuItem && !viewItem.IsMenuElement))
+        if (version != _navigationVersion)
         {
+            return false;
+        }
+
+        bool targetRemoved = wasMenuItem && !viewItem.IsMenuElement;
+        if (targetRemoved)
+        {
+            // The frame accepted the page before Navigated removed its route.
+            _currentRouteRemoved = true;
+            SetCurrentValue(IsBackEnabledProperty, CanGoBack);
+            if (!addToNavigationStack && NavigationStack.Count > 0)
+            {
+                NavigationStack[0].Deactivate(this);
+                NavigationStack.Clear();
+                if (SelectedItem is not null)
+                {
+                    ClearSelectedItem();
+                }
+            }
+
             return false;
         }
 
         AddToNavigationStack(viewItem, addToNavigationStack, isBackwardsNavigated);
         AddToJournal(viewItem, isBackwardsNavigated);
 
-        if (SelectedItem != NavigationStack[0] && NavigationStack[0].IsMenuElement)
+        INavigationViewItem? selection = NavigationStack[0].IsMenuElement ? NavigationStack[0] : null;
+        if (SelectedItem != selection)
         {
-            SelectedItem = NavigationStack[0];
+            if (selection is { IsActive: false })
+            {
+                selection.Activate(this);
+            }
+
+            SelectedItem = selection;
             OnSelectionChanged();
         }
 
@@ -295,13 +326,20 @@ public partial class NavigationView
     {
         if (isBackwardsNavigated && Journal.Count >= 2 && Journal[^2] == viewItem.Id)
         {
+            _ = _journalParents.Remove(Journal.Count - 1);
             Journal.RemoveAt(Journal.Count - 1);
         }
         else if (Journal.Count == 0 || Journal[^1] != viewItem.Id)
         {
+            if (NavigationStack.Count > 1)
+            {
+                _journalParents[Journal.Count] = NavigationStack.Take(NavigationStack.Count - 1).ToArray();
+            }
+
             Journal.Add(viewItem.Id);
         }
 
+        _currentRouteRemoved = false;
         SetCurrentValue(IsBackEnabledProperty, CanGoBack);
 
         Debug.WriteLineIf(EnableDebugMessages, $"JOURNAL COUNT {Journal.Count}");
@@ -508,7 +546,7 @@ public partial class NavigationView
         if (addToNavigationStack && !NavigationStack.Contains(viewItem))
         {
             // The breadcrumb advances, but the menu selection belongs to the root.
-            if (NavigationStack.Count == 0 || !NavigationStack[0].IsMenuElement)
+            if (NavigationStack.Count == 0)
             {
                 viewItem.Activate(this);
             }
@@ -531,11 +569,6 @@ public partial class NavigationView
             return;
         }
 
-        if (NavigationStack.Count > 1)
-        {
-            AddToNavigationStackHistory(viewItem);
-        }
-
         if (NavigationStack.Count == 0)
         {
             viewItem.Activate(this);
@@ -551,80 +584,39 @@ public partial class NavigationView
 
     private void RecreateNavigationStackFromHistory(INavigationViewItem item)
     {
-        List<INavigationViewItem?[]>? historyList;
-        if (!_complexNavigationStackHistory.TryGetValue(item, out historyList) || historyList.Count == 0)
+        int index = BackEntryIndex;
+        if (index < 0 || Journal[index] != item.Id)
         {
             return;
         }
 
-        INavigationViewItem?[] latestHistory = historyList[^1];
+        if (NavigationStack.Count > 1)
+        {
+            ClearNavigationStack(1);
+        }
+
+        if (!_journalParents.TryGetValue(index, out INavigationViewItem[]? latestHistory))
+        {
+            return;
+        }
+
         var startIndex = 0;
 
-        if (latestHistory[0]!.IsMenuElement)
+        if (NavigationStack.Count > 0)
         {
             startIndex = 1;
-            ReplaceThirstElementInNavigationStack(latestHistory[0]!);
+            if (NavigationStack[0] != latestHistory[0])
+            {
+                ReplaceThirstElementInNavigationStack(latestHistory[0]);
+            }
         }
 
         for (int i = startIndex; i < latestHistory.Length; i++)
         {
-            if (latestHistory[i] is null)
-            {
-                break;
-            }
-
-            AddToNavigationStack(latestHistory[i]!, true, false);
+            AddToNavigationStack(latestHistory[i], true, false);
         }
-
-        historyList.Remove(latestHistory);
-        /*if (historyList.Count == 0)
-            _complexNavigationStackHistory.Remove(item);
-        */
-
-#if NET6_0_OR_GREATER
-        System.Buffers.ArrayPool<INavigationViewItem>.Shared.Return(latestHistory!, true);
-#endif
 
         AddToNavigationStack(item, true, false);
-    }
-
-    private void AddToNavigationStackHistory(INavigationViewItem viewItem)
-    {
-        INavigationViewItem lastItem = NavigationStack[^1];
-        var startIndex = NavigationStack.IndexOf(viewItem);
-
-        if (startIndex < 0)
-        {
-            startIndex = 0;
-        }
-
-        List<INavigationViewItem?[]>? historyList;
-        if (!_complexNavigationStackHistory.TryGetValue(lastItem, out historyList))
-        {
-            historyList = new List<INavigationViewItem?[]>(5);
-            _complexNavigationStackHistory.Add(lastItem, historyList);
-        }
-
-        int arrayLength = NavigationStack.Count - 1 - startIndex;
-        INavigationViewItem[] array;
-
-        // OPTIMIZATION: Initializing an array every time well... not an ideal
-#if NET6_0_OR_GREATER
-        array = System.Buffers.ArrayPool<INavigationViewItem>.Shared.Rent(arrayLength);
-#else
-        array = new INavigationViewItem[arrayLength];
-#endif
-
-        historyList.Add(array);
-
-        INavigationViewItem?[] latestHistory = historyList[^1];
-        int i = 0;
-
-        for (int j = startIndex; j < NavigationStack.Count - 1; j++)
-        {
-            latestHistory[i] = NavigationStack[j];
-            i++;
-        }
     }
 
     private void ClearNavigationStack(int navigationStackItemIndex)
@@ -657,7 +649,6 @@ public partial class NavigationView
             return;
         }
 
-        AddToNavigationStackHistory(item);
         ClearNavigationStack(++index);
     }
 
