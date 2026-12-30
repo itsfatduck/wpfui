@@ -199,53 +199,19 @@ public static class ColorExtensions
     /// <returns><see langword="float"/> hue, <see langword="float"/> saturation, <see langword="float"/> lightness</returns>
     public static (float Hue, float Saturation, float Lightness) ToHsl(this Color color)
     {
-        int red = color.R;
-        int green = color.G;
-        int blue = color.B;
+        int max = Math.Max(color.R, Math.Max(color.G, color.B));
+        int min = Math.Min(color.R, Math.Min(color.G, color.B));
+        int sum = max + min;
+        float lightness = sum / (2f * _byteMax);
 
-        var max = Math.Max(red, Math.Max(green, blue));
-        var min = Math.Min(red, Math.Min(green, blue));
-
-        var fDelta = (max - min) / _byteMax;
-
-        float hue;
-        float saturation;
-        float lightness;
-
-        if (max <= 0)
+        if (max == min)
         {
-            return (0f, 0f, 0f);
+            return (0f, 0f, lightness * 100f);
         }
 
-        saturation = 0.0f;
-        lightness = ((max + min) / _byteMax) / 2.0f;
+        float saturation = (max - min) / (float)Math.Min(sum, (2 * byte.MaxValue) - sum);
 
-        if (fDelta <= 0.0)
-        {
-            return (0f, saturation * 100f, lightness * 100f);
-        }
-
-        saturation = fDelta / (max / _byteMax);
-
-        if (max == red)
-        {
-            hue = ((green - blue) / _byteMax) / fDelta;
-        }
-        else if (max == green)
-        {
-            hue = 2f + (((blue - red) / _byteMax) / fDelta);
-        }
-        else
-        {
-            hue = 4f + (((red - green) / _byteMax) / fDelta);
-        }
-
-        if (hue < 0)
-        {
-            hue += 360;
-        }
-
-        return (hue * 60f, saturation * 100f, lightness * 100f);
+        return (HueInDegrees(color, max, min), saturation * 100f, lightness * 100f);
     }
 
     /// <summary>
@@ -254,51 +220,38 @@ public static class ColorExtensions
     /// <returns><see langword="float"/> hue, <see langword="float"/> saturation, <see langword="float"/> brightness</returns>
     public static (float Hue, float Saturation, float Value) ToHsv(this Color color)
     {
-        int red = color.R;
-        int green = color.G;
-        int blue = color.B;
+        int max = Math.Max(color.R, Math.Max(color.G, color.B));
+        int min = Math.Min(color.R, Math.Min(color.G, color.B));
+        float value = max / _byteMax;
 
-        var max = Math.Max(red, Math.Max(green, blue));
-        var min = Math.Min(red, Math.Min(green, blue));
-
-        var fDelta = (max - min) / _byteMax;
-
-        float hue;
-        float saturation;
-        float value;
-
-        if (max <= 0)
+        if (max == min)
         {
-            return (0f, 0f, 0f);
+            return (0f, 0f, value * 100f);
         }
 
-        saturation = fDelta / (max / _byteMax);
-        value = max / _byteMax;
+        float saturation = ((max - min) / _byteMax) / value;
 
-        if (fDelta <= 0.0)
-        {
-            return (0f, saturation * 100f, value * 100f);
-        }
+        return (HueInDegrees(color, max, min), saturation * 100f, value * 100f);
+    }
 
-        if (max == red)
+    private static float HueInDegrees(Color color, int max, int min)
+    {
+        float delta = (max - min) / _byteMax;
+        float sector;
+        if (max == color.R)
         {
-            hue = ((green - blue) / _byteMax) / fDelta;
+            sector = ((color.G - color.B) / _byteMax) / delta;
         }
-        else if (max == green)
+        else if (max == color.G)
         {
-            hue = 2f + (((blue - red) / _byteMax) / fDelta);
+            sector = 2f + (((color.B - color.R) / _byteMax) / delta);
         }
         else
         {
-            hue = 4f + (((red - green) / _byteMax) / fDelta);
+            sector = 4f + (((color.R - color.G) / _byteMax) / delta);
         }
 
-        if (hue < 0)
-        {
-            hue += 360;
-        }
-
-        return (hue * 60f, saturation * 100f, value * 100f);
+        return (sector < 0f ? sector + 6f : sector) * 60f;
     }
 
     /// <summary>
@@ -306,17 +259,11 @@ public static class ColorExtensions
     /// </summary>
     public static (int R, int G, int B) FromHslToRgb(float hue, float saturation, float lightness)
     {
-        if (AlmostEquals(saturation, 0, 0.01f))
-        {
-            var color = (int)(lightness * _byteMax);
-
-            return (color, color, color);
-        }
-
         lightness /= 100f;
         saturation /= 100f;
 
         var hueAngle = hue / 360f;
+        hueAngle -= (float)Math.Floor(hueAngle);
 
         return (
             CalcHslChannel(hueAngle + 0.333333333f, saturation, lightness),
@@ -400,9 +347,6 @@ public static class ColorExtensions
     /// </summary>
     private static int CalcHslChannel(float color, float saturation, float lightness)
     {
-        float num1,
-            num2;
-
         if (color > 1)
         {
             color -= 1f;
@@ -413,33 +357,29 @@ public static class ColorExtensions
             color += 1f;
         }
 
-        if (lightness < 0.5f)
+        float high = lightness < 0.5f
+            ? lightness * (1f + saturation)
+            : lightness + saturation - (lightness * saturation);
+        float low = (2f * lightness) - high;
+        float channel;
+        if (color * 6f < 1)
         {
-            num1 = lightness * (1f + saturation);
+            channel = low + ((high - low) * 6f * color);
+        }
+        else if (color * 2f < 1)
+        {
+            channel = high;
+        }
+        else if (color * 3f < 2)
+        {
+            channel = low + ((high - low) * ((2f / 3f) - color) * 6f);
         }
         else
         {
-            num1 = lightness + saturation - (lightness * saturation);
+            channel = low;
         }
 
-        num2 = (2f * lightness) - num1;
-
-        if (color * 6f < 1)
-        {
-            return (int)((num2 + ((num1 - num2) * 6f * color)) * _byteMax);
-        }
-
-        if (color * 2f < 1)
-        {
-            return (int)(num1 * _byteMax);
-        }
-
-        if (color * 3f < 2)
-        {
-            return (int)((num2 + ((num1 - num2) * (0.666666666f - color) * 6f)) * _byteMax);
-        }
-
-        return (int)(num2 * _byteMax);
+        return (int)((channel * _byteMax) + 0.5f);
     }
 
     /// <summary>
