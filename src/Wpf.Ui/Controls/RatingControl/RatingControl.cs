@@ -18,30 +18,16 @@ namespace Wpf.Ui.Controls;
 [TemplatePart(Name = "PART_Star5", Type = typeof(SymbolIcon))]
 public class RatingControl : System.Windows.Controls.ContentControl
 {
-    private enum StarValue
-    {
-        Empty,
-        HalfFilled,
-        Filled,
-    }
-
-    private const double MaxValue = 5.0D;
-    private const double MinValue = 0.0D;
-    private const int OffsetTolerance = 8;
-    private static readonly SymbolRegular StarSymbol = SymbolRegular.Star28;
-    private static readonly SymbolRegular StarHalfSymbol = SymbolRegular.StarHalf28;
-    private SymbolIcon? _symbolIconStarOne;
-    private SymbolIcon? _symbolIconStarTwo;
-    private SymbolIcon? _symbolIconStarThree;
-    private SymbolIcon? _symbolIconStarFour;
-    private SymbolIcon? _symbolIconStarFive;
+    private const int StarCount = 5;
+    private readonly SymbolIcon?[] _stars = new SymbolIcon?[StarCount];
+    private FrameworkElement? _starsContainer;
 
     /// <summary>Identifies the <see cref="Value"/> dependency property.</summary>
     public static readonly DependencyProperty ValueProperty = DependencyProperty.Register(
         nameof(Value),
         typeof(double),
         typeof(RatingControl),
-        new PropertyMetadata(0.0D, OnValueChanged)
+        new PropertyMetadata(0.0D, OnValueChanged, CoerceValue)
     );
 
     /// <summary>Identifies the <see cref="MaxRating"/> dependency property.</summary>
@@ -49,7 +35,7 @@ public class RatingControl : System.Windows.Controls.ContentControl
         nameof(MaxRating),
         typeof(int),
         typeof(RatingControl),
-        new PropertyMetadata(5)
+        new PropertyMetadata(StarCount, OnScaleChanged, (_, value) => Math.Max(0, (int)value))
     );
 
     /// <summary>Identifies the <see cref="HalfStarEnabled"/> dependency property.</summary>
@@ -57,7 +43,7 @@ public class RatingControl : System.Windows.Controls.ContentControl
         nameof(HalfStarEnabled),
         typeof(bool),
         typeof(RatingControl),
-        new PropertyMetadata(true)
+        new PropertyMetadata(true, OnScaleChanged)
     );
 
     /// <summary>Identifies the <see cref="ValueChanged"/> routed event.</summary>
@@ -78,7 +64,7 @@ public class RatingControl : System.Windows.Controls.ContentControl
     }
 
     /// <summary>
-    /// Gets or sets the maximum allowed rating value.
+    /// Gets or sets the maximum rating. The five stars show the proportion of this maximum.
     /// </summary>
     public int MaxRating
     {
@@ -109,297 +95,166 @@ public class RatingControl : System.Windows.Controls.ContentControl
     /// </summary>
     protected virtual void OnValueChanged(double oldValue)
     {
-        if (Value > MaxValue)
-        {
-            SetCurrentValue(ValueProperty, MaxValue);
-
-            return;
-        }
-
-        if (Value < MinValue)
-        {
-            SetCurrentValue(ValueProperty, MinValue);
-
-            return;
-        }
-
         if (!Value.Equals(oldValue))
         {
             RaiseEvent(new RoutedEventArgs(ValueChangedEvent));
         }
 
-        UpdateStarsFromValue();
+        UpdateStars(Value);
     }
 
-    /// <summary>
-    /// Is called when mouse is moved away from the control.
-    /// </summary>
+    /// <inheritdoc />
     protected override void OnMouseLeave(MouseEventArgs e)
     {
         base.OnMouseLeave(e);
-
-        UpdateStarsFromValue();
+        UpdateStars(Value);
     }
 
-    /// <summary>
-    /// Is called when mouse is moved around the control.
-    /// </summary>
+    /// <inheritdoc />
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
 
-        Point currentPossition = e.GetPosition(this);
-        var mouseOffset = currentPossition.X * 100 / ActualWidth;
-
         if (e.LeftButton != MouseButtonState.Pressed)
         {
-            UpdateStarsOnMousePreview(mouseOffset);
+            UpdateStarsOnMousePreview(e.GetPosition(this));
         }
     }
 
-    /// <summary>
-    /// Is called when mouse is cliked down.
-    /// </summary>
+    /// <inheritdoc />
     protected override void OnMouseDown(MouseButtonEventArgs e)
     {
         base.OnMouseDown(e);
 
-        Point currentPossition = e.GetPosition(this);
-        var mouseOffset = currentPossition.X * 100 / ActualWidth;
-
         if (e.LeftButton == MouseButtonState.Pressed)
         {
-            UpdateStarsOnMouseClick(mouseOffset);
+            UpdateStarsOnMouseClick(e.GetPosition(this));
         }
     }
 
-    /// <summary>
-    /// Adjusts the control's <see cref="Value" /> in response to keyboard input, incrementing or decrementing based on the key pressed.
-    /// </summary>
-    /// <param name="e">Key event arguments containing details about the key press.</param>
+    /// <inheritdoc />
     protected override void OnKeyUp(KeyEventArgs e)
     {
         base.OnKeyUp(e);
 
-        if ((e.Key == Key.Right || e.Key == Key.Up) && Value < MaxValue)
+        double step = HalfStarEnabled ? 0.5D : 1D;
+        if (e.Key is Key.Right or Key.Up && Value < MaxRating)
         {
-            Value += HalfStarEnabled ? 0.5D : 1;
+            SetCurrentValue(ValueProperty, Math.Min(MaxRating, Value + step));
         }
-
-        if ((e.Key == Key.Left || e.Key == Key.Down) && Value > MinValue)
+        else if (e.Key is Key.Left or Key.Down && Value > 0)
         {
-            Value -= HalfStarEnabled ? 0.5D : 1;
+            SetCurrentValue(ValueProperty, Math.Max(0, Value - step));
         }
     }
 
-    /// <summary>
-    /// Is called when Template is changed.
-    /// </summary>
+    /// <inheritdoc />
     public override void OnApplyTemplate()
     {
         base.OnApplyTemplate();
 
-        if (GetTemplateChild("PART_Star1") is SymbolIcon starOne)
+        for (int i = 0; i < _stars.Length; i++)
         {
-            _symbolIconStarOne = starOne;
+            _stars[i] = GetTemplateChild($"PART_Star{i + 1}") as SymbolIcon;
         }
 
-        if (GetTemplateChild("PART_Star2") is SymbolIcon starTwo)
-        {
-            _symbolIconStarTwo = starTwo;
-        }
-
-        if (GetTemplateChild("PART_Star3") is SymbolIcon starThree)
-        {
-            _symbolIconStarThree = starThree;
-        }
-
-        if (GetTemplateChild("PART_Star4") is SymbolIcon starFour)
-        {
-            _symbolIconStarFour = starFour;
-        }
-
-        if (GetTemplateChild("PART_Star5") is SymbolIcon starFive)
-        {
-            _symbolIconStarFive = starFive;
-        }
-
-        UpdateStarsFromValue();
+        var panel = _stars[0]?.Parent as System.Windows.Controls.Panel;
+        _starsContainer = panel?.Children.Count == StarCount && _stars[^1]?.Parent == panel ? panel : null;
+        UpdateStars(Value);
     }
 
-    private void UpdateStarsOnMousePreview(double offsetPercentage)
+    private void UpdateStarsOnMousePreview(Point position)
     {
-        SetStarsPresence(ExtractValueFromOffset(offsetPercentage));
+        UpdateStars(RatingAt(position) ?? Value);
     }
 
-    private void UpdateStarsOnMouseClick(double offsetPercentage)
+    private void UpdateStarsOnMouseClick(Point position)
     {
-        var currentValue = ExtractValueFromOffset(offsetPercentage);
-
-        SetCurrentValue(ValueProperty, currentValue / 2.0);
-    }
-
-    private void UpdateStarsFromValue()
-    {
-        SetStarsPresence(ExtractValueFromOffset(Value * 100 / 5));
-    }
-
-    private void SetStarsPresence(int index)
-    {
-        switch (index)
+        if (RatingAt(position) is double value)
         {
-            case 10:
-                UpdateStar(4, StarValue.Filled);
-                UpdateStar(3, StarValue.Filled);
-                UpdateStar(2, StarValue.Filled);
-                UpdateStar(1, StarValue.Filled);
-                UpdateStar(0, StarValue.Filled);
-                break;
-
-            case 9:
-                UpdateStar(4, StarValue.HalfFilled);
-                UpdateStar(3, StarValue.Filled);
-                UpdateStar(2, StarValue.Filled);
-                UpdateStar(1, StarValue.Filled);
-                UpdateStar(0, StarValue.Filled);
-                break;
-
-            case 8:
-                UpdateStar(4, StarValue.Empty);
-                UpdateStar(3, StarValue.Filled);
-                UpdateStar(2, StarValue.Filled);
-                UpdateStar(1, StarValue.Filled);
-                UpdateStar(0, StarValue.Filled);
-                break;
-
-            case 7:
-                UpdateStar(4, StarValue.Empty);
-                UpdateStar(3, StarValue.HalfFilled);
-                UpdateStar(2, StarValue.Filled);
-                UpdateStar(1, StarValue.Filled);
-                UpdateStar(0, StarValue.Filled);
-                break;
-
-            case 6:
-                UpdateStar(4, StarValue.Empty);
-                UpdateStar(3, StarValue.Empty);
-                UpdateStar(2, StarValue.Filled);
-                UpdateStar(1, StarValue.Filled);
-                UpdateStar(0, StarValue.Filled);
-                break;
-
-            case 5:
-                UpdateStar(4, StarValue.Empty);
-                UpdateStar(3, StarValue.Empty);
-                UpdateStar(2, StarValue.HalfFilled);
-                UpdateStar(1, StarValue.Filled);
-                UpdateStar(0, StarValue.Filled);
-                break;
-
-            case 4:
-                UpdateStar(4, StarValue.Empty);
-                UpdateStar(3, StarValue.Empty);
-                UpdateStar(2, StarValue.Empty);
-                UpdateStar(1, StarValue.Filled);
-                UpdateStar(0, StarValue.Filled);
-                break;
-
-            case 3:
-                UpdateStar(4, StarValue.Empty);
-                UpdateStar(3, StarValue.Empty);
-                UpdateStar(2, StarValue.Empty);
-                UpdateStar(1, StarValue.HalfFilled);
-                UpdateStar(0, StarValue.Filled);
-                break;
-
-            case 2:
-                UpdateStar(4, StarValue.Empty);
-                UpdateStar(3, StarValue.Empty);
-                UpdateStar(2, StarValue.Empty);
-                UpdateStar(1, StarValue.Empty);
-                UpdateStar(0, StarValue.Filled);
-                break;
-
-            case 1:
-                UpdateStar(4, StarValue.Empty);
-                UpdateStar(3, StarValue.Empty);
-                UpdateStar(2, StarValue.Empty);
-                UpdateStar(1, StarValue.Empty);
-                UpdateStar(0, StarValue.HalfFilled);
-                break;
-
-            default:
-                UpdateStar(4, StarValue.Empty);
-                UpdateStar(3, StarValue.Empty);
-                UpdateStar(2, StarValue.Empty);
-                UpdateStar(1, StarValue.Empty);
-                UpdateStar(0, StarValue.Empty);
-                break;
+            SetCurrentValue(ValueProperty, value);
         }
     }
 
-    private void UpdateStar(int starIndex, StarValue starValue)
+    private double? RatingAt(Point position)
     {
-        SymbolIcon? selectedIcon = starIndex switch
+        FrameworkElement stars = _starsContainer ?? this;
+        Point local = TranslatePoint(position, stars);
+        var bounds = new Rect(stars.RenderSize);
+        if (bounds.Width <= 0 || bounds.Height <= 0 || !bounds.Contains(local))
         {
-            1 => _symbolIconStarTwo,
-            2 => _symbolIconStarThree,
-            3 => _symbolIconStarFour,
-            4 => _symbolIconStarFive,
-            _ => _symbolIconStarOne,
-        };
-
-        if (selectedIcon is null)
-        {
-            return;
+            return null;
         }
 
-        switch (starValue)
-        {
-            case StarValue.HalfFilled:
-                selectedIcon.Filled = false;
-                selectedIcon.Symbol = StarHalfSymbol;
-                break;
-
-            case StarValue.Filled:
-                selectedIcon.Filled = true;
-                selectedIcon.Symbol = StarSymbol;
-                break;
-
-            default:
-                selectedIcon.Filled = false;
-                selectedIcon.Symbol = StarSymbol;
-                break;
-        }
+        return SnapRating(local.X * MaxRating / bounds.Width);
     }
 
-    private int ExtractValueFromOffset(double offset)
+    private double SnapRating(double rating)
     {
-        var starValue = (int)(offset + OffsetTolerance) / 10;
-
-        if (!HalfStarEnabled)
+        // The original five-star control advances two percentage points into each half star.
+        double halfSteps = Math.Floor((rating * 2) + 0.8D);
+        if (HalfStarEnabled)
         {
-            if (starValue < 2)
+            return halfSteps / 2;
+        }
+
+        return halfSteps < 2 ? 0 : Math.Ceiling(halfSteps / 2);
+    }
+
+    private double FilledStars(double rating)
+    {
+        if (MaxRating == StarCount)
+        {
+            return SnapRating(rating);
+        }
+
+        if (rating <= 0)
+        {
+            return 0;
+        }
+
+        if (rating >= MaxRating)
+        {
+            return StarCount;
+        }
+
+        double halves = Math.Round(rating * StarCount * 2 / MaxRating, MidpointRounding.AwayFromZero);
+        return Math.Min(StarCount - 0.5D, halves / 2);
+    }
+
+    private void UpdateStars(double rating)
+    {
+        double filled = FilledStars(rating);
+        for (int i = 0; i < _stars.Length; i++)
+        {
+            if (_stars[i] is not { } star)
             {
-                return 0;
+                continue;
             }
 
-            if (starValue % 2 != 0)
-            {
-                starValue += 1;
-            }
+            star.Filled = filled >= i + 1;
+            star.Symbol = filled == i + 0.5D ? SymbolRegular.StarHalf28 : SymbolRegular.Star28;
+        }
+    }
+
+    private static object CoerceValue(DependencyObject d, object? baseValue) =>
+        baseValue is double value && !double.IsNaN(value)
+            ? Math.Clamp(value, 0D, ((RatingControl)d).MaxRating)
+            : 0D;
+
+    private static void OnScaleChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var control = (RatingControl)d;
+        if (e.Property == MaxRatingProperty)
+        {
+            control.CoerceValue(ValueProperty);
         }
 
-        return starValue;
+        control.UpdateStars(control.Value);
     }
 
     private static void OnValueChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        if (d is not RatingControl ratingControl)
-        {
-            return;
-        }
-
-        ratingControl.OnValueChanged((double)e.OldValue);
+        ((RatingControl)d).OnValueChanged((double)e.OldValue);
     }
 }
