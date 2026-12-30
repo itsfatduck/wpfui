@@ -30,7 +30,7 @@
                     x:Name="PART_BackButton"
                     Grid.Column="0"
                     IsEnabled="{TemplateBinding IsBackEnabled}"
-                    Style="{StaticResource BasePaneButtonStyle}"
+                    Style="{DynamicResource NavigationViewBackButtonStyle}"
                     Visibility="{TemplateBinding IsBackButtonVisible,
                                                  Converter={StaticResource BackButtonVisibilityToVisibilityConverter}}">
                     <controls:Button.Icon>
@@ -128,18 +128,20 @@
     </ControlTemplate>
 
     <ControlTemplate x:Key="TopCompactNavigationViewItemTemplate" TargetType="{x:Type controls:NavigationViewItem}">
-        <Grid>
+        <Grid Background="Transparent">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <Border
                 x:Name="MainBorder"
+                MinHeight="{DynamicResource NavigationViewTopItemMinHeight}"
+                Margin="{DynamicResource NavigationViewTopItemMargin}"
                 Background="{TemplateBinding Background}"
                 CornerRadius="{TemplateBinding Border.CornerRadius}">
                 <Grid>
                     <Grid
-                        Margin="8,8,8,8"
+                        Margin="{DynamicResource NavigationViewTopItemPadding}"
                         HorizontalAlignment="Stretch"
                         VerticalAlignment="Stretch">
                         <Grid.ColumnDefinitions>
@@ -150,7 +152,7 @@
                         <ContentPresenter
                             x:Name="IconContentPresenter"
                             Grid.Column="0"
-                            Margin="0,0,6,0"
+                            Margin="{DynamicResource NavigationViewTopIconMargin}"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
                             Content="{TemplateBinding Icon}"
@@ -176,7 +178,7 @@
                         <ContentPresenter
                             x:Name="PART_InfoBadge"
                             Grid.Column="2"
-                            Margin="2"
+                            Margin="{DynamicResource NavigationViewTopBadgeMargin}"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Center"
                             Content="{TemplateBinding InfoBadge}" />
@@ -184,9 +186,9 @@
                     <Rectangle
                         x:Name="PART_SelectionIndicator"
                         RenderTransformOrigin="0.5,0.5"
-                        Grid.Column="0"
                         Width="16"
                         Height="3"
+                        Margin="{DynamicResource NavigationViewTopIndicatorMargin}"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Bottom"
                         Fill="{DynamicResource NavigationViewSelectionIndicatorForeground}"
@@ -313,6 +315,9 @@
             <Trigger Property="HasMenuItems" Value="True">
                 <Setter TargetName="PART_ChevronGrid" Property="Visibility" Value="Visible" />
                 <Setter TargetName="PART_ChevronGrid" Property="Width" Value="20" />
+            </Trigger>
+            <Trigger Property="InfoBadge" Value="{x:Null}">
+                <Setter TargetName="PART_InfoBadge" Property="Visibility" Value="Collapsed" />
             </Trigger>
             <Trigger Property="Icon" Value="{x:Null}">
                 <Setter TargetName="IconContentPresenter" Property="Visibility" Value="Collapsed" />

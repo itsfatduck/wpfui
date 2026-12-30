@@ -9,7 +9,7 @@
     </ResourceDictionary.MergedDictionaries>
 
     <ControlTemplate x:Key="LeftCompactNavigationViewItemTemplate" TargetType="{x:Type controls:NavigationViewItem}">
-        <Grid>
+        <Grid Background="Transparent">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -18,14 +18,14 @@
                 x:Name="MainBorder"
                 Grid.Row="0"
                 MinWidth="40"
-                MinHeight="40"
-                Margin="0"
+                MinHeight="{DynamicResource NavigationViewLeftItemMinHeight}"
+                Margin="{DynamicResource NavigationViewLeftItemMargin}"
                 Padding="0"
                 BorderBrush="{TemplateBinding BorderBrush}"
                 BorderThickness="{DynamicResource NavigationViewItemThickness}"
                 Background="{TemplateBinding Background}"
                 CornerRadius="{TemplateBinding Border.CornerRadius}">
-                <Grid Background="Transparent">
+                <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="40" />
                         <ColumnDefinition Width="*" />
@@ -41,7 +41,7 @@
                             VerticalAlignment="Center"
                             Content="{TemplateBinding Icon}"
                             Focusable="False"
-                            TextElement.FontSize="16"
+                            TextElement.FontSize="{DynamicResource NavigationViewLeftItemIconSize}"
                             TextElement.Foreground="{TemplateBinding Foreground}" />
                     </Grid>
 
@@ -183,6 +183,9 @@
         </Grid>
         <ControlTemplate.Triggers>
 
+            <Trigger Property="IsPaneOpen" Value="True">
+                <Setter TargetName="ElementContentPresenter" Property="Margin" Value="{DynamicResource NavigationViewLeftOpenLabelMargin}" />
+            </Trigger>
             <Trigger Property="IsPaneOpen" Value="False">
                 <Setter TargetName="ElementContentPresenter" Property="Visibility" Value="Collapsed" />
                 <Setter TargetName="PART_InfoBadge" Property="Grid.Column" Value="0" />
@@ -258,7 +261,7 @@
                                 HorizontalAlignment="Left"
                                 AutomationProperties.AutomationId="NavigationBackButton"
                                 IsEnabled="{TemplateBinding IsBackEnabled}"
-                                Style="{StaticResource BasePaneButtonStyle}"
+                                Style="{DynamicResource NavigationViewBackButtonStyle}"
                                 Visibility="{TemplateBinding IsBackButtonVisible,
                                                              Converter={StaticResource BackButtonVisibilityToVisibilityConverter}}">
                                 <controls:Button.Icon>
@@ -271,7 +274,7 @@
                                 Grid.Row="1"
                                 Margin="0,0,0,5"
                                 AutomationProperties.AutomationId="NavigationToggleButton"
-                                Style="{StaticResource BasePaneButtonStyle}"
+                                Style="{DynamicResource NavigationViewPaneToggleButtonStyle}"
                                 Visibility="{TemplateBinding IsPaneToggleVisible,
                                                              Converter={StaticResource BoolToVisibilityConverter}}">
                                 <controls:Button.Icon>

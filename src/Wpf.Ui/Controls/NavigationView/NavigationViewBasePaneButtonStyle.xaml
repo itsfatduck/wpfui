@@ -143,4 +143,13 @@
         </Setter>
     </Style>
 
+    <Style
+        x:Key="NavigationViewBackButtonStyle"
+        BasedOn="{StaticResource BasePaneButtonStyle}"
+        TargetType="{x:Type controls:Button}" />
+    <Style
+        x:Key="NavigationViewPaneToggleButtonStyle"
+        BasedOn="{StaticResource BasePaneButtonStyle}"
+        TargetType="{x:Type controls:Button}" />
+
 </ResourceDictionary>

@@ -293,6 +293,58 @@ public class NavigationLayoutTests
         });
 
     [Fact]
+    public Task TopMenu_ReclaimsSpaceWhenABadgeIsRemoved() =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            var item = new NavigationViewItem("Tasks", typeof(Page));
+            var view = new NavigationView
+            {
+                PaneDisplayMode = NavigationViewPaneDisplayMode.Top,
+                MenuItems = { item },
+            };
+            window.Content = view;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            ContentPresenter badge = Assert.IsType<ContentPresenter>(item.Template.FindName("PART_InfoBadge", item));
+            Assert.Equal(0, badge.DesiredSize.Width);
+
+            item.InfoBadge = new InfoBadge { Width = 24 };
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.True(badge.IsVisible);
+            Assert.True(badge.DesiredSize.Width >= 24);
+
+            item.InfoBadge = null;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal(0, badge.DesiredSize.Width);
+        });
+
+    [Fact]
+    public Task ContentPresenter_RespectsTheHostsScrollChoiceAcrossVisits() =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            var host = new NavigationFrame { TransitionDuration = 0 };
+            window.Content = host;
+            var page = new Page();
+            ScrollViewer.SetCanContentScroll(page, false);
+            Assert.True(host.Navigate(page));
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.False(host.IsDynamicScrollViewerEnabled);
+
+            Assert.True(host.Navigate(new Page()));
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.True(host.IsDynamicScrollViewerEnabled);
+
+            var style = new Style(
+                typeof(NavigationFrame),
+                (Style)window.FindResource("DefaultNavigationViewContentPresenterStyle")
+            );
+            style.Setters.Add(new Setter(NavigationFrame.IsDynamicScrollViewerEnabledProperty, false));
+            host.Style = style;
+            Assert.True(host.Navigate(new Page()));
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.False(host.IsDynamicScrollViewerEnabled);
+        });
+
+    [Fact]
     public Task TopMenu_HonorsFrameMarginAndPageDirection() =>
         ControlTestWindow.RunAsync(async window =>
         {

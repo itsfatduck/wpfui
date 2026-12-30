@@ -188,10 +188,17 @@ public class NavigationViewContentPresenter : Frame
             return;
         }
 
-        SetCurrentValue(
-            IsDynamicScrollViewerEnabledProperty,
-            ScrollViewer.GetCanContentScroll(dependencyObject)
+        ValueSource scrollMode = DependencyPropertyHelper.GetValueSource(
+            this,
+            IsDynamicScrollViewerEnabledProperty
         );
+        if (scrollMode.BaseValueSource == BaseValueSource.Default)
+        {
+            SetCurrentValue(
+                IsDynamicScrollViewerEnabledProperty,
+                ScrollViewer.GetCanContentScroll(dependencyObject)
+            );
+        }
 
         if (
             dependencyObject is not UIElement

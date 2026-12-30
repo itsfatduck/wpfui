@@ -13,6 +13,17 @@
     <Thickness x:Key="PaneToggleButtonThickness">1,1,1,1</Thickness>
     <Thickness x:Key="NavigationViewItemThickness">1</Thickness>
 
+    <system:Double x:Key="NavigationViewLeftItemMinHeight">40</system:Double>
+    <Thickness x:Key="NavigationViewLeftItemMargin">0</Thickness>
+    <system:Double x:Key="NavigationViewLeftItemIconSize">16</system:Double>
+    <Thickness x:Key="NavigationViewLeftOpenLabelMargin">0</Thickness>
+    <system:Double x:Key="NavigationViewTopItemMinHeight">0</system:Double>
+    <Thickness x:Key="NavigationViewTopItemMargin">0</Thickness>
+    <Thickness x:Key="NavigationViewTopItemPadding">8</Thickness>
+    <Thickness x:Key="NavigationViewTopIconMargin">0,0,6,0</Thickness>
+    <Thickness x:Key="NavigationViewTopBadgeMargin">2</Thickness>
+    <Thickness x:Key="NavigationViewTopIndicatorMargin">0</Thickness>
+
     <converters:BackButtonVisibilityToVisibilityConverter x:Key="BackButtonVisibilityToVisibilityConverter" />
     <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
     <converters:NullToVisibilityConverter x:Key="NullToVisibilityConverter" />
