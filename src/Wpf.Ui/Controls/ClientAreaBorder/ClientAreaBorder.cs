@@ -122,12 +122,14 @@ public class ClientAreaBorder : System.Windows.Controls.Border, IThemeControl
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        if (Window.GetWindow(this) is not { } window)
+        if (Window.GetWindow(this) is not { } window || window == _window)
         {
             return;
         }
 
+        DetachWindow();
         _window = window;
+        window.Closed += OnWindowClosed;
         window.StateChanged += OnWindowStateChanged;
         ApplicationThemeManager.Changed += OnThemeChanged;
         ApplicationTheme = ApplicationThemeManager.GetAppTheme();
@@ -135,14 +137,27 @@ public class ClientAreaBorder : System.Windows.Controls.Border, IThemeControl
         ApplyDefaultWindowBorder();
     }
 
-    private void OnUnloaded(object sender, RoutedEventArgs e)
+    private void OnUnloaded(object sender, RoutedEventArgs e) => DetachWindow();
+
+    private void OnWindowClosed(object? sender, EventArgs e)
     {
-        if (_window is not null)
+        if (ReferenceEquals(sender, _window))
         {
-            _window.StateChanged -= OnWindowStateChanged;
-            _window = null;
-            ApplicationThemeManager.Changed -= OnThemeChanged;
+            DetachWindow();
         }
+    }
+
+    private void DetachWindow()
+    {
+        if (_window is null)
+        {
+            return;
+        }
+
+        _window.Closed -= OnWindowClosed;
+        _window.StateChanged -= OnWindowStateChanged;
+        _window = null;
+        ApplicationThemeManager.Changed -= OnThemeChanged;
     }
 
     private void OnThemeChanged(ApplicationTheme currentApplicationTheme, Color systemAccent)

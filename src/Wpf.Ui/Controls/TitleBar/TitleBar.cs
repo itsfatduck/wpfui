@@ -455,12 +455,18 @@ public partial class TitleBar : System.Windows.Controls.Control, IThemeControl
 
     protected virtual void OnLoaded(object sender, RoutedEventArgs e)
     {
-        if (DesignerHelper.IsInDesignMode || Window.GetWindow(this) is not { } window)
+        if (
+            DesignerHelper.IsInDesignMode
+            || Window.GetWindow(this) is not { } window
+            || window == _currentWindow
+        )
         {
             return;
         }
 
+        DetachWindow();
         _currentWindow = window;
+        window.Closed += OnWindowClosed;
         window.StateChanged += OnParentWindowStateChanged;
         Appearance.ApplicationThemeManager.Changed += OnThemeChanged;
         SetCurrentValue(ApplicationThemeProperty, Appearance.ApplicationThemeManager.GetAppTheme());
@@ -471,8 +477,29 @@ public partial class TitleBar : System.Windows.Controls.Control, IThemeControl
         _windowSource?.AddHook(HwndSourceHook);
     }
 
-    private void OnUnloaded(object sender, RoutedEventArgs e)
+    private void OnUnloaded(object sender, RoutedEventArgs e) => DetachWindow();
+
+    private void OnWindowClosed(object? sender, EventArgs e)
     {
+        // Unloaded can still be queued when the window's dispatcher shuts down.
+        if (ReferenceEquals(sender, _currentWindow))
+        {
+            DetachWindow();
+        }
+    }
+
+    private void DetachWindow()
+    {
+        if (_currentWindow is null)
+        {
+            return;
+        }
+
+        _currentWindow.Closed -= OnWindowClosed;
+        _currentWindow.StateChanged -= OnParentWindowStateChanged;
+        _currentWindow = null;
+        Appearance.ApplicationThemeManager.Changed -= OnThemeChanged;
+
         if (_windowSource is { IsDisposed: false })
         {
             _windowSource.RemoveHook(HwndSourceHook);
@@ -480,12 +507,6 @@ public partial class TitleBar : System.Windows.Controls.Control, IThemeControl
 
         _windowSource = null;
         _windowDpi = null;
-        if (_currentWindow is not null)
-        {
-            _currentWindow.StateChanged -= OnParentWindowStateChanged;
-            _currentWindow = null;
-            Appearance.ApplicationThemeManager.Changed -= OnThemeChanged;
-        }
     }
 
     /// <inheritdoc />

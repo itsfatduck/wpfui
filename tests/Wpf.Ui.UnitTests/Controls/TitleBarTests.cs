@@ -8,6 +8,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Shell;
 using System.Windows.Threading;
+using Wpf.Ui.Appearance;
 using Wpf.Ui.Controls;
 
 namespace Wpf.Ui.UnitTests.Controls;
@@ -20,6 +21,117 @@ public partial class TitleBarTests
     private const int HtTop = 12;
     private const int HtTopRight = 14;
     private const int HtClose = 20;
+
+    [Fact]
+    public async Task Closed_DetachesChromeBeforeUnloadedAndDispatcherShutdown()
+    {
+        await ControlTestWindow.RunAsync(async owner =>
+        {
+            UiApplication.Current.Resources = owner.Resources;
+            (TitleBar liveTitle, ClientAreaBorder liveBorder) = await LoadChromeAsync(owner);
+            Window window = CreateOwnedWindow(owner);
+            window.Show();
+            (TitleBar title, ClientAreaBorder border) = await LoadChromeAsync(window);
+            ApplicationTheme original = ApplicationThemeManager.GetAppTheme();
+            ApplicationTheme next =
+                original == ApplicationTheme.Light ? ApplicationTheme.Dark : ApplicationTheme.Light;
+            try
+            {
+                window.Close();
+                ApplicationThemeManager.Apply(next, updateAccent: false);
+                Assert.Equal(original, title.ApplicationTheme);
+                Assert.Equal(original, border.ApplicationTheme);
+                Assert.Equal(next, liveTitle.ApplicationTheme);
+                Assert.Equal(next, liveBorder.ApplicationTheme);
+            }
+            finally
+            {
+                ApplicationThemeManager.Apply(original, updateAccent: false);
+            }
+        });
+
+        // ControlTestWindow closes the owner and immediately stops its dispatcher.
+        await ControlTestWindow.RunAsync(async window =>
+        {
+            UiApplication.Current.Resources = window.Resources;
+            (TitleBar title, ClientAreaBorder border) = await LoadChromeAsync(window);
+            ApplicationTheme original = ApplicationThemeManager.GetAppTheme();
+            ApplicationTheme next =
+                original == ApplicationTheme.Light ? ApplicationTheme.Dark : ApplicationTheme.Light;
+            try
+            {
+                ApplicationThemeManager.Apply(next, updateAccent: false);
+                Assert.Equal(next, title.ApplicationTheme);
+                Assert.Equal(next, border.ApplicationTheme);
+            }
+            finally
+            {
+                ApplicationThemeManager.Apply(original, updateAccent: false);
+            }
+        });
+    }
+
+    [Fact]
+    public Task Chrome_SurvivesCancelledCloseAndFollowsTheNewHostAfterReload() =>
+        ControlTestWindow.RunAsync(async owner =>
+        {
+            Window window = CreateOwnedWindow(owner);
+            window.Show();
+            (TitleBar title, ClientAreaBorder border) = await LoadChromeAsync(window);
+            window.Closing += CancelClose;
+            window.Close();
+            window.Closing -= CancelClose;
+            window.WindowState = WindowState.Maximized;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.True(title.IsMaximized);
+            Assert.Equal(border.WindowChromeNonClientFrameThickness, border.Padding);
+
+            window.Content = null;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.False(title.IsLoaded);
+            window.WindowState = WindowState.Normal;
+            Assert.True(title.IsMaximized);
+            Assert.Equal(border.WindowChromeNonClientFrameThickness, border.Padding);
+
+            owner.Content = border;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.False(title.IsMaximized);
+            Assert.Equal(default, border.Padding);
+            window.Close();
+            owner.WindowState = WindowState.Maximized;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.True(title.IsMaximized);
+            Assert.Equal(border.WindowChromeNonClientFrameThickness, border.Padding);
+
+            static void CancelClose(object? sender, System.ComponentModel.CancelEventArgs e) =>
+                e.Cancel = true;
+        });
+
+    private static Window CreateOwnedWindow(Window owner)
+    {
+        var window = new Window
+        {
+            Owner = owner,
+            Width = 640,
+            Height = 320,
+            Opacity = 0,
+            ShowActivated = false,
+            ShowInTaskbar = false,
+        };
+        window.Resources.MergedDictionaries.Add(owner.Resources);
+        return window;
+    }
+
+    private static async Task<(TitleBar Title, ClientAreaBorder Border)> LoadChromeAsync(Window window)
+    {
+        var title = new TitleBar();
+        var border = new ClientAreaBorder { Child = title };
+        window.Content = border;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.True(title.IsLoaded);
+        Assert.True(border.IsLoaded);
+        return (title, border);
+    }
 
     [Fact]
     public Task Hover_PreservesTheGlyphWhenTheTitleBarForegroundChanges() =>
