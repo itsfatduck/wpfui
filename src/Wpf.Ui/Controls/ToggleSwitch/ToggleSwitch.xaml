@@ -21,6 +21,26 @@
     <Thickness x:Key="ToggleSwitchBorderThemeThickness">1</Thickness>
     <Thickness x:Key="ToggleSwitchContentMargin">12,0,0,0</Thickness>
 
+    <DataTemplate x:Key="ToggleStateLabelTemplate">
+        <Grid>
+            <TextBlock
+                x:Name="Off"
+                HorizontalAlignment="Left"
+                Text="{Binding TemplatedParent.OffContent, RelativeSource={RelativeSource TemplatedParent}}" />
+            <TextBlock
+                x:Name="On"
+                HorizontalAlignment="Left"
+                Text="{Binding TemplatedParent.OnContent, RelativeSource={RelativeSource TemplatedParent}}"
+                Visibility="Hidden" />
+        </Grid>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource TemplatedParent}}" Value="True">
+                <Setter TargetName="Off" Property="Visibility" Value="Hidden" />
+                <Setter TargetName="On" Property="Visibility" Value="Visible" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
     <Style x:Key="DefaultUiToggleSwitchStyle" TargetType="{x:Type controls:ToggleSwitch}">
         <!--  Universal WPF UI focus  -->
         <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}" />

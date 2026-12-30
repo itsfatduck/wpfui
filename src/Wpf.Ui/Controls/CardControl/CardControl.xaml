@@ -54,15 +54,9 @@
                         BorderBrush="{TemplateBinding BorderBrush}"
                         BorderThickness="{TemplateBinding BorderThickness}"
                         CornerRadius="{TemplateBinding CornerRadius}">
-                        <Grid HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
+                        <controls:CardControlPanel HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
                             <ContentControl
                                 x:Name="ControlIcon"
-                                Grid.Column="0"
                                 Margin="{StaticResource CardControlIconMargin}"
                                 VerticalAlignment="Center"
                                 Content="{TemplateBinding Icon}"
@@ -72,18 +66,16 @@
                                 KeyboardNavigation.IsTabStop="False" />
                             <ContentPresenter
                                 x:Name="HeaderContentPresenter"
-                                Grid.Column="1"
                                 VerticalAlignment="Center"
                                 Content="{TemplateBinding Header}"
                                 TextElement.Foreground="{TemplateBinding Foreground}" />
                             <ContentPresenter
                                 x:Name="ContentPresenter"
-                                Grid.Column="2"
                                 Margin="{StaticResource CardControlContentMargin}"
                                 VerticalAlignment="Center"
                                 ContentSource="Content"
                                 TextElement.Foreground="{TemplateBinding Foreground}" />
-                        </Grid>
+                        </controls:CardControlPanel>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="Content" Value="{x:Null}">

@@ -42,12 +42,15 @@ internal static class TextBlockMetadata
             return value;
         }
 
-        foreach (SetterBase item in style.Setters)
+        for (Style? current = style; current is not null; current = current.BasedOn)
         {
-            if (item is Setter setter && setter.Property == property)
+            for (int index = current.Setters.Count - 1; index >= 0; index--)
             {
-                object candidate = setter.Value;
-                return property.IsValidValue(candidate) ? candidate : value;
+                if (current.Setters[index] is Setter setter && setter.Property == property)
+                {
+                    object candidate = setter.Value;
+                    return property.IsValidValue(candidate) ? candidate : value;
+                }
             }
         }
 

@@ -63,6 +63,24 @@ public class TextBlockTests
         });
 
     [Fact]
+    public Task FontTypography_InheritsSizeAndUsesTheLastWeightOverride() =>
+        ControlTestWindow.RunAsync(window =>
+        {
+            var title = new Style(typeof(WpfTextBlock), (Style)window.FindResource("TitleTextBlockStyle"));
+            title.Setters.Add(new Setter(WpfTextBlock.FontWeightProperty, FontWeights.Light));
+            title.Setters.Add(new Setter(WpfTextBlock.FontWeightProperty, FontWeights.Bold));
+            window.Resources["TitleTextBlockStyle"] = title;
+            var text = new TextBlock { FontSize = 15, FontTypography = FontTypography.Title };
+            window.Content = text;
+
+            Assert.Equal(28d, text.FontSize);
+            Assert.Equal(FontWeights.Bold, text.FontWeight);
+            text.FontTypography = null;
+            Assert.Equal(15d, text.FontSize);
+            return Task.CompletedTask;
+        });
+
+    [Fact]
     public Task FontTypography_LeavesNativeSiblingsAndInheritedValuesAlone() =>
         ControlTestWindow.RunAsync(window =>
         {
