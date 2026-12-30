@@ -13,17 +13,17 @@ namespace Wpf.Ui;
 public interface ITaskBarService
 {
     /// <summary>
-    /// Gets taskbar state of the selected window handle.
+    /// Gets the last progress state set successfully by this service for a WPF window handle.
     /// </summary>
     /// <param name="hWnd">Window handle.</param>
-    /// <returns>The current state of system TaskBar.</returns>
+    /// <returns>The recorded state, or <see cref="TaskBarProgressState.None"/> if none is available.</returns>
     TaskBarProgressState GetState(IntPtr hWnd);
 
     /// <summary>
-    /// Gets taskbar state of the selected window.
+    /// Gets the last progress state set successfully by this service for a WPF window.
     /// </summary>
     /// <param name="window">Selected window.</param>
-    /// <returns>The current state of system TaskBar.</returns>
+    /// <returns>The recorded state, or <see cref="TaskBarProgressState.None"/> if none is available.</returns>
     TaskBarProgressState GetState(Window? window);
 
     /// <summary>
