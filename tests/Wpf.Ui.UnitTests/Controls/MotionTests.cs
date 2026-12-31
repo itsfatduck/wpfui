@@ -78,6 +78,68 @@ public class MotionTests
             }
         });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task BusyClick_FirstFrameKeepsTheStartingKnobAndShowsTheNewLabel(bool initial) =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            var command = new PendingCommand();
+            var toggle = new ClickableSwitch
+            {
+                Style = (Style)window.FindResource("DefaultUiToggleSwitchStyle"),
+                ContentTemplate = (DataTemplate)window.FindResource("ToggleStateLabelTemplate"),
+                OffContent = "Off",
+                OnContent = "On",
+                IsChecked = initial,
+                Command = command,
+            };
+            command.CanExecuteChanged += (_, _) => toggle.IsBusy = !command.CanExecute(null);
+            window.Content = toggle;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+            Rectangle knob = Assert.IsType<Rectangle>(
+                toggle.Template.FindName(initial ? "ActiveToggleEllipse" : "ToggleEllipse", toggle)
+            );
+            ContentPresenter presenter = Assert.IsType<ContentPresenter>(
+                toggle.Template.FindName("ContentPresenter", toggle)
+            );
+            Grid labels = Assert.IsType<Grid>(VisualTreeHelper.GetChild(presenter, 0));
+            string[] VisibleLabels() =>
+                labels.Children.OfType<System.Windows.Controls.TextBlock>()
+                    .Where(text => text.IsVisible && text.Opacity * labels.Opacity * presenter.Opacity > 0)
+                    .Select(text => text.Text)
+                    .ToArray();
+
+            Assert.Equal(initial ? "On" : "Off", Assert.Single(VisibleLabels()));
+            toggle.ClickNow();
+            Assert.True(toggle.IsBusy);
+            (double X, double Opacity, bool Animated, string[] Labels)? firstFrame = null;
+            void Capture(object? sender, EventArgs args) =>
+                firstFrame ??= (
+                    knob.RenderTransform.Value.OffsetX,
+                    knob.IsVisible ? knob.Opacity : 0,
+                    knob.RenderTransform.HasAnimatedProperties,
+                    VisibleLabels()
+                );
+
+            CompositionTarget.Rendering += Capture;
+            try
+            {
+                await ControlTestWindow.NextFrameAsync();
+            }
+            finally
+            {
+                CompositionTarget.Rendering -= Capture;
+            }
+
+            (double X, double Opacity, bool Animated, string[] Labels) frame = Assert.NotNull(firstFrame);
+            Assert.Equal(initial ? 9 : -9, frame.X);
+            Assert.Equal(1, frame.Opacity);
+            Assert.True(frame.Animated);
+            Assert.Equal(initial ? "Off" : "On", Assert.Single(frame.Labels));
+        });
+
     [Fact]
     public Task AutomationToggle_RunsTheCommandOnceWheneverAvailable() =>
         ControlTestWindow.RunAsync(async window =>
