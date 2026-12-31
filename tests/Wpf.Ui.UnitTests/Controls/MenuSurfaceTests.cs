@@ -8,11 +8,61 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Motion = Wpf.Ui.Controls.Motion;
+using SymbolIcon = Wpf.Ui.Controls.SymbolIcon;
+using SymbolRegular = Wpf.Ui.Controls.SymbolRegular;
 
 namespace Wpf.Ui.UnitTests.Controls;
 
 public class MenuSurfaceTests
 {
+    [Fact]
+    public Task LoadingControlsPreservesTheWindowsMenuAlignment() =>
+        ControlTestWindow.RunAsync(_ =>
+        {
+            // The metric and the system parameter have separate caches in WPF.
+            Assert.Equal(SystemParameters.IsMenuDropRightAligned, SystemParameters.MenuDropAlignment);
+            return Task.CompletedTask;
+        });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task TopLevelSubmenuOffsetsItsShadowAtThePreferredEdge(bool useUiItem) =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            MenuItem item = useUiItem ? new Wpf.Ui.Controls.MenuItem() : new MenuItem();
+            item.Header = "File";
+            item.Items.Add(new MenuItem { Header = "Open recent document" });
+            window.Content = new Menu { Items = { item } };
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+            Popup popup = Assert.IsType<Popup>(item.Template.FindName("Popup", item));
+            Assert.Equal(SystemParameters.MenuDropAlignment ? 12 : -12, popup.HorizontalOffset);
+        });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task SubmenuChevronFollowsTheKeyThatOpensIt(bool useUiItem) =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            MenuItem item = useUiItem ? new Wpf.Ui.Controls.MenuItem() : new MenuItem();
+            item.Header = "Recent";
+            item.Items.Add(new MenuItem { Header = "Document" });
+            window.Content = item;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+            Assert.Equal(MenuItemRole.SubmenuHeader, item.Role);
+            SymbolIcon arrow = Assert.IsType<SymbolIcon>(
+                item.Template.FindName("Chevron", item)
+            );
+            Assert.Equal(SymbolRegular.ChevronRight20, arrow.Symbol);
+            window.FlowDirection = FlowDirection.RightToLeft;
+            Assert.Equal(SymbolRegular.ChevronLeft20, arrow.Symbol);
+            window.FlowDirection = FlowDirection.LeftToRight;
+            Assert.Equal(SymbolRegular.ChevronRight20, arrow.Symbol);
+        });
+
     [Fact]
     public Task EditorMenuUsesTheLoadedContextMenuStyleBeforeReturningToTheDispatcher() =>
         ControlTestWindow.RunAsync(_ =>
