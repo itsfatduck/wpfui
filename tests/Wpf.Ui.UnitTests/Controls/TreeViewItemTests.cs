@@ -4,13 +4,61 @@
 // All Rights Reserved.
 
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
 using System.Windows.Threading;
+using Motion = Wpf.Ui.Controls.Motion;
 using UiTreeViewItem = Wpf.Ui.Controls.TreeViewItem;
 
 namespace Wpf.Ui.UnitTests.Controls;
 
 public class TreeViewItemTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Chevron_RespectsInheritedMotionAndStopsWithoutReplay(bool useUiItem) =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            Motion.SetIsEnabled(window, false);
+            TreeViewItem item = useUiItem ? new UiTreeViewItem() : new TreeViewItem();
+            item.Header = "Parent";
+            item.Items.Add(new TreeViewItem { Header = "Child" });
+            window.Content = new TreeView { Items = { item } };
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+            ToggleButton toggle = Assert.IsType<ToggleButton>(item.Template.FindName("Expander", item));
+            Grid chevron = Assert.IsAssignableFrom<Grid>(
+                toggle.Template.FindName("ChevronContainer", toggle)
+            );
+            Assert.True(chevron.IsVisible);
+            RotateTransform rotation = Assert.IsType<RotateTransform>(chevron.RenderTransform);
+            item.IsExpanded = true;
+            AssertSettled();
+            item.IsExpanded = false;
+            AssertSettled();
+
+            foreach (bool expanded in new[] { true, false })
+            {
+                Motion.SetIsEnabled(window, true);
+                await ControlTestWindow.NextFrameAsync();
+                AssertSettled();
+
+                item.IsExpanded = expanded;
+                Assert.True(rotation.HasAnimatedProperties);
+                Assert.Equal(expanded ? 0 : 90, rotation.Angle);
+                await ControlTestWindow.NextFrameAsync();
+                Motion.SetIsEnabled(window, false);
+                AssertSettled();
+            }
+
+            void AssertSettled()
+            {
+                Assert.Equal(item.IsExpanded ? 90 : 0, rotation.Angle);
+                Assert.False(rotation.HasAnimatedProperties);
+            }
+        });
+
     [Fact]
     public Task FocusVisualStyle_UpdatesOnStockAndNestedUiItems() =>
         ControlTestWindow.RunAsync(async window =>

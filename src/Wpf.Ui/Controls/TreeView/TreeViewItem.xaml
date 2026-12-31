@@ -24,47 +24,19 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <Grid
+                    <controls:TreeViewChevron
                         x:Name="ChevronContainer"
                         Width="15"
                         Height="15"
                         Background="Transparent"
+                        IsChecked="{TemplateBinding IsChecked}"
                         RenderTransformOrigin="0.5, 0.5">
-                        <Grid.RenderTransform>
-                            <RotateTransform Angle="0" />
-                        </Grid.RenderTransform>
                         <controls:SymbolIcon
                             x:Name="ChevronIcon"
                             VerticalAlignment="Center"
                             FontSize="{StaticResource TreeViewItemChevronSize}"
                             Symbol="ChevronRight28" />
-                    </Grid>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsChecked" Value="True">
-                            <Trigger.EnterActions>
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation
-                                            Storyboard.TargetName="ChevronContainer"
-                                            Storyboard.TargetProperty="(Grid.RenderTransform).(RotateTransform.Angle)"
-                                            To="90"
-                                            Duration="0:0:0.16" />
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </Trigger.EnterActions>
-                            <Trigger.ExitActions>
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation
-                                            Storyboard.TargetName="ChevronContainer"
-                                            Storyboard.TargetProperty="(Grid.RenderTransform).(RotateTransform.Angle)"
-                                            To="0"
-                                            Duration="0:0:0.16" />
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </Trigger.ExitActions>
-                        </Trigger>
-                    </ControlTemplate.Triggers>
+                    </controls:TreeViewChevron>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
