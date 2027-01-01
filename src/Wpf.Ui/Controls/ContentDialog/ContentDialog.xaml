@@ -73,7 +73,11 @@
                                     Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
-                                    CornerRadius="{TemplateBinding Border.CornerRadius}" />
+                                    CornerRadius="{TemplateBinding Border.CornerRadius}">
+                                    <Border.RenderTransform>
+                                        <ScaleTransform x:Name="DialogFrameScale" />
+                                    </Border.RenderTransform>
+                                </Border>
 
                                 <Border BorderThickness="{TemplateBinding BorderThickness}">
                                     <Grid Focusable="False">
@@ -84,7 +88,8 @@
                                         <Border
                                             x:Name="DialogOverlay"
                                             Background="{DynamicResource ContentDialogTopOverlay}"
-                                            CornerRadius="{StaticResource DialogOverlayCornerRadius}" />
+                                            CornerRadius="{StaticResource DialogOverlayCornerRadius}"
+                                            RenderTransform="{Binding RenderTransform, ElementName=DialogBackground}" />
                                         <controls:PassiveScrollViewer
                                             x:Name="PART_ContentScroll"
                                             CanContentScroll="{TemplateBinding ScrollViewer.CanContentScroll}"

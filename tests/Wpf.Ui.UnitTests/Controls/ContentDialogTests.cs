@@ -582,7 +582,7 @@ public class ContentDialogTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public Task OpenMotion_FadesAtNativeSizeAndLeavesTheCallerTransformAlone(bool legacy) =>
+    public Task OpenMotion_ScalesOnlyTheFrameAndLeavesTheCallerTransformAlone(bool legacy) =>
         ControlTestWindow.RunAsync(async window =>
         {
             FrameworkElement host = CreateHost(legacy);
@@ -592,27 +592,40 @@ public class ContentDialogTests
             dialog.CloseButtonText = "Close";
             var transform = new TranslateTransform(1, 2);
             dialog.RenderTransform = transform;
-            Matrix? initialTransform = null;
+            Size initialTextSize = default;
+            Matrix initialFrame = default;
             double? initialOpacity = null;
             bool shadowOnBackground = false;
             dialog.Opened += (_, _) =>
             {
                 var surface = (Border)dialog.Template.FindName("DialogSurface", dialog);
                 var background = (Border)dialog.Template.FindName("DialogBackground", dialog);
-                initialTransform = surface.RenderTransform.Value;
+                var title = (ContentPresenter)dialog.Template.FindName("TitleContentPresenter", dialog);
+                initialTextSize = title.TransformToAncestor(dialog).TransformBounds(new Rect(0, 0, 10, 10)).Size;
+                initialFrame = background.RenderTransform.Value;
                 initialOpacity = (dialog.Template.FindName("DialogFadeLayer", dialog) as Grid)?.Opacity;
                 shadowOnBackground = surface.Effect is null && background.Effect is not null;
             };
             Task<ContentDialogResult> showing = dialog.ShowAsync(TestContext.Current.CancellationToken);
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-            Assert.Equal(Matrix.Identity, initialTransform);
+            Assert.Equal(new Size(10, 10), initialTextSize);
+            Assert.Equal(1.04, initialFrame.M11);
+            Assert.Equal(1.04, initialFrame.M22);
             Assert.Equal(0d, initialOpacity);
             Assert.True(shadowOnBackground);
             var surface = (Border)dialog.Template.FindName("DialogSurface", dialog);
+            var background = (Border)dialog.Template.FindName("DialogBackground", dialog);
+            var overlay = (Border)dialog.Template.FindName("DialogOverlay", dialog);
+            ScaleTransform scale = Assert.IsType<ScaleTransform>(background.RenderTransform);
+            Assert.Same(scale, overlay.RenderTransform);
+            Assert.Equal(background.ActualWidth / 2, scale.CenterX);
+            Assert.Equal(background.ActualHeight / 2, scale.CenterY);
             Assert.False(surface.RenderTransform.HasAnimatedProperties);
             Motion.SetIsEnabled(window, false);
             await ControlTestWindow.NextFrameAsync();
             Assert.Equal(Matrix.Identity, surface.RenderTransform.Value);
+            Assert.Equal(Matrix.Identity, background.RenderTransform.Value);
+            Assert.False(background.RenderTransform.HasAnimatedProperties);
             var layer = (Grid)dialog.Template.FindName("DialogFadeLayer", dialog);
             Assert.Equal(1, layer.Opacity);
             Assert.Same(transform, dialog.RenderTransform);

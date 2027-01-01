@@ -964,14 +964,41 @@ public partial class ContentDialog : ContentControl
             return;
         }
 
-        if (!animate)
+        if (animate)
+        {
+            var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(100));
+            Motion.Animate(layer, fade, OpacityProperty);
+        }
+        else
         {
             layer.ApplyAnimationClock(OpacityProperty, null);
+        }
+
+        if (
+            GetTemplateChild("DialogFrameScale") is not ScaleTransform { IsFrozen: false } scale
+            || GetTemplateChild("DialogBackground") is not Border background
+            || background.RenderTransform != scale
+        )
+        {
             return;
         }
 
-        var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(83));
-        Motion.Animate(layer, fade, OpacityProperty);
+        if (!animate)
+        {
+            scale.ApplyAnimationClock(ScaleTransform.ScaleXProperty, null);
+            scale.ApplyAnimationClock(ScaleTransform.ScaleYProperty, null);
+            return;
+        }
+
+        // The overlay ends above the footer, so both backgrounds use the full frame's center.
+        scale.CenterX = background.ActualWidth / 2;
+        scale.CenterY = background.ActualHeight / 2;
+        var zoom = new DoubleAnimationUsingKeyFrames();
+        zoom.KeyFrames.Add(new LinearDoubleKeyFrame(1.04, TimeSpan.Zero));
+        zoom.KeyFrames.Add(
+            new SplineDoubleKeyFrame(1, TimeSpan.FromMilliseconds(200), new KeySpline(0.16, 0.5, 0.22, 1))
+        );
+        Motion.Animate(scale, zoom, ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty);
     }
 
     private void OnLoadedInternal()
