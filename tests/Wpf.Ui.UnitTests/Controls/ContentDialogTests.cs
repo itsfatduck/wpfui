@@ -9,7 +9,9 @@ using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Markup;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Wpf.Ui.Controls;
 
@@ -543,10 +545,44 @@ public class ContentDialogTests
             Assert.True(BindingOperations.IsDataBound(surface, UIElement.RenderTransformProperty));
         });
 
+    [Fact]
+    public Task OpenMotion_PreservesCustomSurfaceAnimation() =>
+        ControlTestWindow.RunAsync(async window =>
+        {
+            var host = new ContentDialogHost();
+            window.Content = host;
+            var dialog = new ContentDialog(host)
+            {
+                Template = (ControlTemplate)XamlReader.Parse(
+                    """
+                    <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                        <Border x:Name="DialogSurface" />
+                    </ControlTemplate>
+                    """
+                ),
+            };
+            dialog.ApplyTemplate();
+            var surface = (Border)dialog.Template.FindName("DialogSurface", dialog);
+            surface.BeginAnimation(
+                UIElement.OpacityProperty,
+                new DoubleAnimation(0.7, 0.7, TimeSpan.FromSeconds(1))
+            );
+            Task<ContentDialogResult> showing = dialog.ShowAsync(TestContext.Current.CancellationToken);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal(0.7, surface.Opacity);
+            Motion.SetIsEnabled(window, false);
+            Assert.Equal(0.7, surface.Opacity);
+            dialog.Hide();
+            await showing;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal(0.7, surface.Opacity);
+        });
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public Task OpenMotion_IsInterruptibleAndLeavesTheCallerTransformAlone(bool legacy) =>
+    public Task OpenMotion_FadesAtNativeSizeAndLeavesTheCallerTransformAlone(bool legacy) =>
         ControlTestWindow.RunAsync(async window =>
         {
             FrameworkElement host = CreateHost(legacy);
@@ -556,30 +592,33 @@ public class ContentDialogTests
             dialog.CloseButtonText = "Close";
             var transform = new TranslateTransform(1, 2);
             dialog.RenderTransform = transform;
-            double? initialScale = null;
+            Matrix? initialTransform = null;
             double? initialOpacity = null;
+            bool shadowOnBackground = false;
             dialog.Opened += (_, _) =>
             {
-                var root = (Grid)dialog.Template.FindName("DialogRootGrid", dialog);
-                var card = (Border)root.Children[0];
-                initialScale = card.RenderTransform.Value.M11;
-                initialOpacity = card.Opacity;
+                var surface = (Border)dialog.Template.FindName("DialogSurface", dialog);
+                var background = (Border)dialog.Template.FindName("DialogBackground", dialog);
+                initialTransform = surface.RenderTransform.Value;
+                initialOpacity = (dialog.Template.FindName("DialogFadeLayer", dialog) as Grid)?.Opacity;
+                shadowOnBackground = surface.Effect is null && background.Effect is not null;
             };
             Task<ContentDialogResult> showing = dialog.ShowAsync(TestContext.Current.CancellationToken);
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-            Assert.Equal(1.05, initialScale);
+            Assert.Equal(Matrix.Identity, initialTransform);
             Assert.Equal(0d, initialOpacity);
-            var root = (Grid)dialog.Template.FindName("DialogRootGrid", dialog);
-            var surface = (Border)root.Children[0];
-            Assert.True(surface.RenderTransform.HasAnimatedProperties);
+            Assert.True(shadowOnBackground);
+            var surface = (Border)dialog.Template.FindName("DialogSurface", dialog);
+            Assert.False(surface.RenderTransform.HasAnimatedProperties);
             Motion.SetIsEnabled(window, false);
             await ControlTestWindow.NextFrameAsync();
             Assert.Equal(Matrix.Identity, surface.RenderTransform.Value);
-            Assert.Equal(1, surface.Opacity);
+            var layer = (Grid)dialog.Template.FindName("DialogFadeLayer", dialog);
+            Assert.Equal(1, layer.Opacity);
             Assert.Same(transform, dialog.RenderTransform);
             Motion.SetIsEnabled(window, true);
             await ControlTestWindow.NextFrameAsync();
-            Assert.False(surface.RenderTransform.HasAnimatedProperties);
+            Assert.False(layer.HasAnimatedProperties);
             dialog.Hide();
             Assert.Equal(ContentDialogResult.None, await showing);
         });

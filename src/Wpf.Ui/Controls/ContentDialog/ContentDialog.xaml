@@ -66,12 +66,8 @@
                             VerticalAlignment="Center"
                             CornerRadius="{TemplateBinding Border.CornerRadius}"
                             Effect="{StaticResource DialogShadow}"
-                            Focusable="False"
-                            RenderTransformOrigin="0.5,0.5">
-                            <Border.RenderTransform>
-                                <ScaleTransform x:Name="DialogScale" />
-                            </Border.RenderTransform>
-                            <Grid>
+                            Focusable="False">
+                            <Grid x:Name="DialogFadeLayer">
                                 <Border
                                     x:Name="DialogBackground"
                                     Background="{TemplateBinding Background}"
@@ -213,9 +209,6 @@
                         <!-- On an opaque surface the shadow is independent of the scrolling content. -->
                         <MultiDataTrigger>
                             <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding Opacity, ElementName=DialogSurface}" Value="1" />
-                                <Condition Binding="{Binding RenderTransform.(ScaleTransform.ScaleX), ElementName=DialogSurface}" Value="1" />
-                                <Condition Binding="{Binding RenderTransform.(ScaleTransform.ScaleY), ElementName=DialogSurface}" Value="1" />
                                 <Condition Binding="{Binding Background.Opacity, ElementName=DialogBackground, FallbackValue=0}" Value="1" />
                                 <Condition Binding="{Binding Background.(SolidColorBrush.Color).A, ElementName=DialogBackground, FallbackValue=0}" Value="255" />
                             </MultiDataTrigger.Conditions>

@@ -959,31 +959,19 @@ public partial class ContentDialog : ContentControl
 
     private void UpdateOpening(bool animate)
     {
-        if (
-            GetTemplateChild("DialogSurface") is not Border surface
-            || GetTemplateChild("DialogScale") is not ScaleTransform { IsFrozen: false } scale
-            || surface.RenderTransform != scale
-        )
+        if (GetTemplateChild("DialogFadeLayer") is not Grid layer)
         {
             return;
         }
 
         if (!animate)
         {
-            surface.ApplyAnimationClock(OpacityProperty, null);
-            scale.ApplyAnimationClock(ScaleTransform.ScaleXProperty, null);
-            scale.ApplyAnimationClock(ScaleTransform.ScaleYProperty, null);
+            layer.ApplyAnimationClock(OpacityProperty, null);
             return;
         }
 
-        var zoom = new DoubleAnimationUsingKeyFrames();
-        zoom.KeyFrames.Add(new LinearDoubleKeyFrame(1.05, TimeSpan.Zero));
-        zoom.KeyFrames.Add(
-            new SplineDoubleKeyFrame(1, TimeSpan.FromMilliseconds(250), new KeySpline(0, 0, 0, 1))
-        );
-        Motion.Animate(scale, zoom, ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty);
         var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(83));
-        Motion.Animate(surface, fade, OpacityProperty);
+        Motion.Animate(layer, fade, OpacityProperty);
     }
 
     private void OnLoadedInternal()
